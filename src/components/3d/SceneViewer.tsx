@@ -59,7 +59,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
 
     const scene = new THREE.Scene();
     const isLight = theme === 'light';
-    const bgColor = isLight ? '#e2e8f0' : theme === 'contrast' ? '#000000' : '#080d1a';
+    const bgColor = isLight ? '#e2e8f0' : theme === 'contrast' ? '#000000' : '#0f1729';
     scene.background = new THREE.Color(bgColor);
     scene.fog = new THREE.FogExp2(bgColor, 0.012);
     sceneRef.current = scene;
@@ -119,8 +119,8 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     const gridHelper = new THREE.GridHelper(
       50,
       50,
-      isLight ? 0x0284c7 : 0x38bdf8,
-      isLight ? 0xcbd5e1 : 0x1e293b
+      isLight ? 0x1d4ed8 : 0x60a5fa,
+      isLight ? 0xcbd5e1 : 0x222d40
     );
     gridHelper.position.y = -0.48;
     gridRef.current = gridHelper;
@@ -190,12 +190,12 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     if (!scene) return;
 
     const isLight = theme === 'light';
-    const bgColor = isLight ? '#e2e8f0' : theme === 'contrast' ? '#000000' : '#080d1a';
+    const bgColor = isLight ? '#e2e8f0' : theme === 'contrast' ? '#000000' : '#0f1729';
     scene.background = new THREE.Color(bgColor);
     scene.fog = new THREE.FogExp2(bgColor, 0.012);
 
     if (grid) {
-      grid.material.color = new THREE.Color(isLight ? 0x0284c7 : 0x38bdf8);
+      grid.material.color = new THREE.Color(isLight ? 0x1d4ed8 : 0x60a5fa);
     }
   }, [theme]);
 
@@ -255,7 +255,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     // 2. Corner Stanchions & Top Edge Rails
     const postGeo = new THREE.BoxGeometry(0.08, wallH, 0.08);
     const postMat = new THREE.MeshStandardMaterial({
-      color: isWagon ? 0xf59e0b : 0x0284c7,
+      color: isWagon ? 0xf59e0b : 0x1d4ed8,
       metalness: 0.5,
       roughness: 0.4,
     });
@@ -343,7 +343,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     // Wireframe edge boundary
     const edgesGeo = new THREE.EdgesGeometry(boxGeo);
     const edgesMat = new THREE.LineBasicMaterial({
-      color: isWagon ? 0xf59e0b : 0x0284c7,
+      color: isWagon ? 0xf59e0b : 0x1d4ed8,
       linewidth: 2,
     });
     const wireframeBox = new THREE.LineSegments(edgesGeo, edgesMat);
@@ -527,7 +527,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     const clearanceBoxGeo = new THREE.BoxGeometry(usableL, usableH, usableW);
     const edges = new THREE.EdgesGeometry(clearanceBoxGeo);
     const lineMat = new THREE.LineDashedMaterial({
-      color: 0x38bdf8,
+      color: 0x60a5fa,
       dashSize: 0.25,
       gapSize: 0.1,
     });

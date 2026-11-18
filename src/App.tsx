@@ -24,9 +24,14 @@ import {
   WallClearance,
 } from './types/cargo';
 
+// The language and theme a reader chose in mostahub.com's display settings (same origin), if any. English and dark otherwise.
+const sitePrefs = (() => {
+  try { return JSON.parse(localStorage.getItem('mostahub-display') || '{}'); } catch { return {}; }
+})();
+
 export const App: React.FC = () => {
-  const [lang, setLang] = useState<Language>('fa');
-  const [theme, setTheme] = useState<AppTheme>('dark');
+  const [lang, setLang] = useState<Language>(sitePrefs.lang === 'fa' ? 'fa' : 'en');
+  const [theme, setTheme] = useState<AppTheme>(sitePrefs.theme === 'light' ? 'light' : 'dark');
   const [graphics, setGraphics] = useState<GraphicsQuality>('high');
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
@@ -180,7 +185,7 @@ export const App: React.FC = () => {
   const vehicleDisplayName = (t as any)[vehicle.id] || vehicle.name;
 
   return (
-    <div className={`min-h-screen flex flex-col font-vazir select-none transition-colors ${themeClass}`}>
+    <div className={`min-h-screen flex flex-col font-sans select-none transition-colors ${themeClass}`}>
       {/* Top Navbar */}
       <Navbar
         onOpenReport={handleOpenExportModal}
@@ -311,7 +316,7 @@ export const App: React.FC = () => {
 
           {/* Compact Tab Switcher for Right Column */}
           <div className={`${tc.card} rounded-xl p-1 flex items-center justify-between text-xs select-none transition-colors`}>
-            <div className="flex items-center gap-1 flex-1">
+            <div className="flex items-center gap-1 flex-1 min-w-0">
               <button
                 onClick={() => setActiveRightTab('scenarios')}
                 className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all truncate ${

@@ -1,17 +1,42 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>سامانه شبیه‌ساز و بهینه‌ساز چیدمان بار ریلی و کانتینری</title>
-    <!-- Vazirmatn Persian Font -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <title>Cargo load optimizer: rail wagons and containers - Mostafa Saeedan</title>
+    <meta name="description" content="Plan how one cargo type fills a rail wagon or a container in 3D: volume and weight limits, load over the bogies, and the empty space left for dunnage." />
+    <meta name="theme-color" content="#0f1729" />
+    <meta property="og:type" content="article" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Cargo load optimizer: rail wagons and containers" />
+    <meta property="og:description" content="Pack a wagon or a container in 3D, check weight and volume limits and see how the load sits over the bogies." />
+    <meta property="og:image" content="https://mostahub.com/insights/share/cargo-load-optimizer.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://mostahub.com/insights/cargo-load-optimizer/" />
+    <!-- fa --><!-- Fonts: Big Shoulders Display for display, Inter for text, Vazirmatn for the Persian interface -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Inter:wght@400;600;700&family=Vazirmatn:wght@400..800&display=swap" rel="stylesheet" />
   </head>
-  <body class="bg-slate-950 text-slate-100 font-vazir antialiased selection:bg-sky-500 selection:text-white min-h-screen">
+  <body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-sky-500 selection:text-white min-h-screen">
     <div id="root"></div>
+    <!-- Static, so it reads without the app: what the tool is and where it comes from (mostahub docs/insights-guide.md, section 8). -->
+    <footer id="source" lang="en" dir="ltr" class="border-t border-slate-800 text-slate-400 text-sm leading-relaxed">
+      <div class="max-w-[74rem] mx-auto px-4 py-8 grid gap-6 md:grid-cols-[1fr_auto]">
+        <div class="max-w-[36rem]">
+          <p class="font-display font-bold uppercase tracking-[0.14em] text-slate-100">Written for this site</p>
+          <p class="mt-2">The optimizer fills a rail wagon or a container with one cargo type in 3D, checks the volume and weight limits and shows how the load sits over the bogies. It runs in your browser: nothing you enter is sent anywhere.</p>
+          <p class="mt-2">Results are indicative. Check every plan with the carrier and against the railway's loading rules before you load.</p>
+        </div>
+        <nav aria-label="Site" class="flex flex-col gap-1 md:items-end">
+          <a class="inline-flex items-center min-h-[44px] text-sky-400 hover:underline" href="../">← All insights</a>
+          <a class="inline-flex items-center min-h-[44px] text-sky-400 hover:underline" href="https://www.linkedin.com/in/frt-mosa/" target="_blank" rel="noopener noreferrer">Follow Mostafa on LinkedIn ↗</a>
+          <p class="mt-2">© <span id="year">2026</span> Mostahub. All Rights Reserved.</p>
+        </nav>
+      </div>
+    </footer>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

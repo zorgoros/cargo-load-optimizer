@@ -1,4 +1,5 @@
 import React from 'react';
+import { Language, translations } from '../../i18n/translations';
 import { PackingResult, VehicleDefinition } from '../../types/cargo';
 
 interface PrintableSchematicsProps {
@@ -7,6 +8,7 @@ interface PrintableSchematicsProps {
   showTop: boolean;
   showSide: boolean;
   showFront: boolean;
+  lang: Language;
 }
 
 export const PrintableSchematics: React.FC<PrintableSchematicsProps> = ({
@@ -15,7 +17,9 @@ export const PrintableSchematics: React.FC<PrintableSchematicsProps> = ({
   showTop,
   showSide,
   showFront,
+  lang,
 }) => {
+  const t = translations[lang];
   const { placedBoxes, balance, voidSpaces } = result;
   const vL = vehicle.internalLength;
   const vW = vehicle.internalWidth;
@@ -29,7 +33,7 @@ export const PrintableSchematics: React.FC<PrintableSchematicsProps> = ({
     <div className="space-y-4 printable-schematics">
       <h4 className="font-bold text-slate-800 text-xs border-b border-slate-300 pb-1 flex items-center gap-1.5">
         <span>📐</span>
-        <span>نماهای شماتیک فنی مهندسی (2D Schematics)</span>
+        <span>{t.schemTitle}</span>
       </h4>
 
       <div className="grid grid-cols-1 gap-4">
@@ -37,9 +41,9 @@ export const PrintableSchematics: React.FC<PrintableSchematicsProps> = ({
         {showTop && (
           <div className="border border-slate-300 rounded-lg p-2.5 bg-white">
             <div className="flex justify-between items-center text-[10px] text-slate-600 font-bold mb-1 border-b border-slate-200 pb-1">
-              <span>پلان از بالا (Top View)</span>
+              <span>{t.schemTop}</span>
               <span>
-                طول: {(vL / 1000).toFixed(2)}m × عرض: {(vW / 1000).toFixed(2)}m | مرکز ثقل عرضی: {balance.cgLateralOffsetMm} mm
+                {t.schemLength}: {(vL / 1000).toFixed(2)}m × {t.schemWidth}: {(vW / 1000).toFixed(2)}m | {t.schemCgLateral}: {balance.cgLateralOffsetMm} mm
               </span>
             </div>
             <div className="w-full h-28 bg-slate-50 border border-slate-200 rounded flex items-center justify-center p-1">
@@ -94,9 +98,9 @@ export const PrintableSchematics: React.FC<PrintableSchematicsProps> = ({
         {showSide && (
           <div className="border border-slate-300 rounded-lg p-2.5 bg-white">
             <div className="flex justify-between items-center text-[10px] text-slate-600 font-bold mb-1 border-b border-slate-200 pb-1">
-              <span>مقطع از پهلو (Side Section View)</span>
+              <span>{t.schemSide}</span>
               <span>
-                طول: {(vL / 1000).toFixed(2)}m × ارتفاع: {(vH / 1000).toFixed(2)}m | مرکز ثقل طولی: {balance.cgLongitudinalOffsetMm} mm
+                {t.schemLength}: {(vL / 1000).toFixed(2)}m × {t.schemHeight}: {(vH / 1000).toFixed(2)}m | {t.schemCgLongitudinal}: {balance.cgLongitudinalOffsetMm} mm
               </span>
             </div>
             <div className="w-full h-28 bg-slate-50 border border-slate-200 rounded flex items-center justify-center p-1">
@@ -161,9 +165,9 @@ export const PrintableSchematics: React.FC<PrintableSchematicsProps> = ({
         {showFront && (
           <div className="border border-slate-300 rounded-lg p-2.5 bg-white">
             <div className="flex justify-between items-center text-[10px] text-slate-600 font-bold mb-1 border-b border-slate-200 pb-1">
-              <span>نمای روبرو و مقطع عرضی (Front / Cross Section)</span>
+              <span>{t.schemFront}</span>
               <span>
-                عرض: {(vW / 1000).toFixed(2)}m × ارتفاع: {(vH / 1000).toFixed(2)}m
+                {t.schemWidth}: {(vW / 1000).toFixed(2)}m × {t.schemHeight}: {(vH / 1000).toFixed(2)}m
               </span>
             </div>
             <div className="w-full h-28 bg-slate-50 border border-slate-200 rounded flex items-center justify-center p-1">

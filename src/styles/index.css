@@ -2,12 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Direction follows <html dir>, which the app sets from the language. Figures line up in columns (font-mono is Inter here). */
 @layer base {
-  body {
-    direction: rtl;
-    text-align: right;
-    font-family: 'Vazirmatn', Tahoma, system-ui, sans-serif;
-  }
+  .font-mono { font-variant-numeric: tabular-nums; }
 }
 
 /* Custom sleek scrollbar */
@@ -17,11 +14,11 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #0f172a;
+  background: #0f1729;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #222d40;
   border-radius: 4px;
 }
 

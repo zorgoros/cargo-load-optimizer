@@ -27,11 +27,12 @@ export const BalanceGaugePanel: React.FC<BalanceGaugePanelProps> = ({
     cgLongitudinalOffsetMm,
     cgLateralOffsetMm,
     safetyStatus,
-    warningMessage,
-    balanceRecommendation,
   } = balance;
 
   const t = translations[lang];
+  // The engine's own messages are Persian only, so the panel words them from the state, in the reader's language.
+  const warningMessage = safetyStatus === 'danger' ? t.balanceDanger : safetyStatus === 'warning' ? t.balanceWarning : undefined;
+  const balanceRecommendation = balance.isAxleBalanced && balance.isLateralBalanced ? t.balanceOk : t.balanceFix;
   const tc = getThemeClasses(theme);
 
   const getStatusColor = () => {

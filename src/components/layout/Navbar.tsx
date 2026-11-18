@@ -46,14 +46,17 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className={`${headerBg} sticky top-0 z-40 px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between transition-colors`}>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 min-w-0">
+        <a href="../" className={`hidden sm:inline-flex items-center min-h-[44px] px-1 text-sm ${tc.textSecondary} hover:underline`}>
+          {t.backToInsights}
+        </a>
         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-md shadow-sky-500/20 text-xl flex-shrink-0">
           🚆
         </div>
         <div>
-          <h1 className={`text-sm sm:text-base font-extrabold flex items-center gap-2 ${tc.textPrimary}`}>
+          <h1 className={`font-display text-sm sm:text-xl font-extrabold uppercase flex items-center gap-2 ${lang === 'en' ? 'tracking-wide' : ''} ${tc.textPrimary}`}>
             <span>{t.appTitle}</span>
-            <span className="text-[10px] bg-sky-500/20 text-sky-400 border border-sky-500/30 px-2 py-0.5 rounded-full font-medium">
+            <span className="hidden sm:inline whitespace-nowrap font-sans normal-case tracking-normal text-[10px] bg-sky-500/20 text-sky-400 border border-sky-500/30 px-2 py-0.5 rounded-full font-medium">
               {t.versionBadge}
             </span>
           </h1>

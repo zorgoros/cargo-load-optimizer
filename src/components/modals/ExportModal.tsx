@@ -416,6 +416,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 showTop={showTop}
                 showSide={showSide}
                 showFront={showFront}
+                lang={lang}
               />
             )}
 
