@@ -1,3 +1,4 @@
+import { ClipboardList, FileSpreadsheet, FileText, Printer, Settings, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { AppTheme } from './SettingsModal';
 import { PrintableSchematics } from '../2d/PrintableSchematics';
@@ -98,7 +99,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         {/* Header Bar */}
         <div className={`p-3.5 flex items-center justify-between ${modalHeaderBg} sticky top-0 z-20`}>
           <div className="flex items-center gap-2">
-            <span className="text-xl">📋</span>
+            <ClipboardList className="w-5 h-5 shrink-0 text-sky-500" />
             <div>
               <h3 className={`text-sm font-bold ${tc.textPrimary}`}>
                 {t.exportModalTitle}
@@ -114,7 +115,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               onClick={handleDownloadExcel}
               className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 shadow transition-all"
             >
-              <span>📊</span>
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
               <span>Excel</span>
             </button>
 
@@ -122,7 +123,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               onClick={handleDownloadWord}
               className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1 shadow transition-all"
             >
-              <span>📝</span>
+              <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>Word</span>
             </button>
 
@@ -130,15 +131,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               onClick={handlePrintPDF}
               className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white flex items-center gap-1 shadow transition-all"
             >
-              <span>🖨️</span>
+              <Printer className="w-3.5 h-3.5 shrink-0" />
               <span>{t.exportPDF}</span>
             </button>
 
             <button
               onClick={onClose}
               className={`p-1 rounded-lg transition-colors ml-1 ${tc.textSecondary} hover:${tc.textPrimary}`}
+            aria-label={t.close}
             >
-              ✕
+              <X className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </div>
@@ -146,7 +148,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         {/* Options Customizer Toolbar */}
         <div className={`${toolbarBg} p-3 px-6 flex flex-wrap items-center gap-4 text-xs select-none`}>
           <span className="font-bold text-sky-500 flex items-center gap-1">
-            <span>⚙️</span>
+            <Settings className="w-3.5 h-3.5 shrink-0" />
             <span>{isRtl ? 'بخش‌های مندرج در گزارش:' : 'Report Sections:'}</span>
           </span>
 
@@ -269,7 +271,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   {/* Vehicle Spec */}
                   <div className="border border-slate-300 rounded-lg p-3 bg-slate-50">
                     <h4 className="font-bold text-sky-800 border-b border-slate-300 pb-1 flex items-center gap-1">
-                      <span>🚂</span>
                       <span>{t.vehicleSpecs}</span>
                     </h4>
                     <table className="w-full mt-2 text-xs">
@@ -305,7 +306,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   {/* Cargo Spec */}
                   <div className="border border-slate-300 rounded-lg p-3 bg-slate-50">
                     <h4 className="font-bold text-amber-800 border-b border-slate-300 pb-1 flex items-center gap-1">
-                      <span>📦</span>
                       <span>{t.cargoSpecs}</span>
                     </h4>
                     <table className="w-full mt-2 text-xs">
@@ -384,7 +384,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             {includeBalance && (
               <div className="border border-slate-300 rounded-lg p-3 bg-slate-50 text-xs space-y-2">
                 <h4 className="font-bold text-sky-800 border-b border-slate-300 pb-1 flex items-center gap-1.5">
-                  <span>⚖️</span>
                   <span>{isRtl ? 'توازن بار محوری بوژی‌ها و مرکز ثقل (استاندارد ریلی UIC 502)' : 'Axle Load Distribution & Center of Gravity (UIC 502 Standard)'}</span>
                 </h4>
                 <div className="grid grid-cols-2 gap-4 text-slate-800">
@@ -424,7 +423,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             {includeSnapshot3D && snapshot3D && (
               <div className="space-y-2 pt-2 border-t border-slate-300">
                 <h4 className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                  <span>📸</span>
                   <span>{isRtl ? 'نمای پرسپکتیو سه‌بعدی چیدمان و فضای خالی واگن:' : '3D Perspective Cargo Layout & Dunnage Voids:'}</span>
                 </h4>
                 <div className="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 flex items-center justify-center">
@@ -442,7 +440,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <div className="space-y-2 pt-2 border-t border-slate-300 text-xs">
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
-                    <span>📑</span>
                     <span>{t.manifestTableTitle} {isRtl ? '(موقعیت دقیق فضایی کالاها)' : '(3D Coordinates)'}</span>
                   </h4>
                   <span className="text-[11px] text-slate-500">

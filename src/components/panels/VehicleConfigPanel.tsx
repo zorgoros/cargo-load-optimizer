@@ -1,3 +1,4 @@
+import { TrainFront } from 'lucide-react';
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
@@ -72,7 +73,7 @@ export const VehicleConfigPanel: React.FC<VehicleConfigPanelProps> = ({
     <div className={`${tc.card} rounded-xl p-3.5 shadow-md space-y-3 transition-colors`}>
       <div className={`flex items-center justify-between border-b ${tc.divider} pb-2.5`}>
         <h3 className={`font-bold text-xs flex items-center gap-1.5 ${tc.textPrimary}`}>
-          <span className="text-base">🚂</span>
+          <TrainFront className="w-4 h-4 shrink-0" />
           <span>{t.vehicleSpecs}</span>
         </h3>
         <span

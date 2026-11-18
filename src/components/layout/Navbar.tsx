@@ -1,3 +1,4 @@
+import { FileText, RotateCcw, Settings, TrainFront } from 'lucide-react';
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
@@ -45,13 +46,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       : 'bg-slate-950 border border-slate-800';
 
   return (
-    <header className={`${headerBg} sticky top-0 z-40 px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between transition-colors`}>
-      <div className="flex items-center gap-3 min-w-0">
+    <header className={`${headerBg} sticky top-0 z-40 px-4 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 transition-colors`}>
+      <div className="flex items-center gap-3 min-w-0 flex-1 basis-56">
         <a href="../" className={`hidden sm:inline-flex items-center min-h-[44px] px-1 text-sm ${tc.textSecondary} hover:underline`}>
           {t.backToInsights}
         </a>
         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-md shadow-sky-500/20 text-xl flex-shrink-0">
-          🚆
+          <TrainFront className="w-5 h-5 text-white" />
         </div>
         <div>
           <h1 className={`font-display text-sm sm:text-xl font-extrabold uppercase flex items-center gap-2 ${lang === 'en' ? 'tracking-wide' : ''} ${tc.textPrimary}`}>
@@ -66,7 +67,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-2.5">
+      <div className="flex items-center gap-2 sm:gap-2.5 ms-auto">
         {/* Quick Language Toggle Pill */}
         <div className={`${pillContainer} rounded-lg p-0.5 flex items-center text-xs`}>
           <button
@@ -96,8 +97,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={onReset}
           className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${subBtnClass}`}
           title={t.resetSettings}
+          aria-label={t.resetSettings}
         >
-          🔄
+          <RotateCcw className="w-4 h-4 shrink-0" />
         </button>
 
         {/* Settings Button */}
@@ -105,8 +107,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={onOpenSettings}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors ${subBtnClass}`}
           title={t.settings}
+          aria-label={t.settings}
         >
-          <span>⚙️</span>
+          <Settings className="w-4 h-4 shrink-0" />
           <span className="hidden md:inline">{t.settings}</span>
         </button>
 
@@ -115,7 +118,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={onOpenReport}
           className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 border border-sky-400/30 flex items-center gap-1.5 shadow-md shadow-sky-600/20 transition-all"
         >
-          <span>📑</span>
+          <FileText className="w-4 h-4 shrink-0" />
           <span className="hidden sm:inline">{t.exportOptions}</span>
           <span className="sm:hidden">{lang === 'fa' ? 'گزارش' : 'Report'}</span>
         </button>

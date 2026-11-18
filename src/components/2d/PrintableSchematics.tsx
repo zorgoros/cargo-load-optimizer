@@ -32,7 +32,6 @@ export const PrintableSchematics: React.FC<PrintableSchematicsProps> = ({
   return (
     <div className="space-y-4 printable-schematics">
       <h4 className="font-bold text-slate-800 text-xs border-b border-slate-300 pb-1 flex items-center gap-1.5">
-        <span>📐</span>
         <span>{t.schemTitle}</span>
       </h4>
 

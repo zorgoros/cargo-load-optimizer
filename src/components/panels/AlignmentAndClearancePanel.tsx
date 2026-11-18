@@ -1,3 +1,4 @@
+import { Check, Crosshair, Zap } from 'lucide-react';
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
@@ -46,7 +47,7 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
       {/* Header */}
       <div className={`flex items-center justify-between border-b ${tc.divider} pb-2`}>
         <h3 className={`font-bold text-xs flex items-center gap-1.5 ${tc.textPrimary}`}>
-          <span>🎯</span>
+          <Crosshair className="w-3.5 h-3.5 shrink-0" />
           <span>{t.alignmentAndClearance}</span>
         </h3>
         <button
@@ -54,7 +55,7 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
           className="text-[11px] font-bold px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 shadow transition-all"
           title={t.autoBalanceTitle}
         >
-          <span>⚡</span>
+          <Zap className="w-3.5 h-3.5 shrink-0" />
           <span>{t.autoBalanceBtn}</span>
         </button>
       </div>
@@ -74,7 +75,7 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
             )}`}
           >
             <span>{t.alignBalancedAxles}</span>
-            {alignment.longitudinal === 'balanced_axles' && <span className="text-sky-500">✓</span>}
+            {alignment.longitudinal === 'balanced_axles' && <Check className="w-3.5 h-3.5 shrink-0 text-sky-500" />}
           </button>
 
           <button
@@ -86,7 +87,7 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
             )}`}
           >
             <span>{t.alignCenter}</span>
-            {alignment.longitudinal === 'center' && <span className="text-sky-500">✓</span>}
+            {alignment.longitudinal === 'center' && <Check className="w-3.5 h-3.5 shrink-0 text-sky-500" />}
           </button>
 
           <button
@@ -98,7 +99,7 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
             )}`}
           >
             <span>{t.alignFront}</span>
-            {alignment.longitudinal === 'front' && <span className="text-sky-500">✓</span>}
+            {alignment.longitudinal === 'front' && <Check className="w-3.5 h-3.5 shrink-0 text-sky-500" />}
           </button>
 
           <button
@@ -110,7 +111,7 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
             )}`}
           >
             <span>{t.alignRear}</span>
-            {alignment.longitudinal === 'rear' && <span className="text-sky-500">✓</span>}
+            {alignment.longitudinal === 'rear' && <Check className="w-3.5 h-3.5 shrink-0 text-sky-500" />}
           </button>
         </div>
       </div>

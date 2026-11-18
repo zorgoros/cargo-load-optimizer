@@ -1,3 +1,4 @@
+import { Package } from 'lucide-react';
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
@@ -61,7 +62,7 @@ export const CargoConfigPanel: React.FC<CargoConfigPanelProps> = ({
     <div className={`${tc.card} rounded-xl p-3.5 shadow-md space-y-3 transition-colors`}>
       <div className={`flex items-center justify-between border-b ${tc.divider} pb-2`}>
         <h3 className={`font-bold text-xs flex items-center gap-1.5 ${tc.textPrimary}`}>
-          <span>📦</span>
+          <Package className="w-3.5 h-3.5 shrink-0" />
           <span>{t.cargoSpecs}</span>
         </h3>
         <div className="flex items-center gap-1.5">

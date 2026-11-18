@@ -42,5 +42,5 @@ npm run build:site
 این دستور خروجی را در پوشهٔ ابزار در سایت می‌ریزد و فایل‌های قبلی آن پوشه را پاک می‌کند:
 
 ```
-../mostahub.com/insights/cargo-load-optimizer/
+../../mostahub.com/insights/cargo-load-optimizer/
 ```

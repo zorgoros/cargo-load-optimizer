@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "build:site": "tsc && vite build --outDir ../mostahub.com/insights/cargo-load-optimizer --emptyOutDir"
+    "build:site": "tsc && vite build --outDir ../../mostahub.com/insights/cargo-load-optimizer --emptyOutDir"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",

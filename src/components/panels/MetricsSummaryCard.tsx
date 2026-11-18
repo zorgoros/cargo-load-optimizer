@@ -88,7 +88,7 @@ export const MetricsSummaryCard: React.FC<MetricsSummaryCardProps> = ({
         {/* Weight KPI */}
         <div className="space-y-1">
           <div className="flex justify-between text-[11px]">
-            <span className={tc.textSecondary}>⚖️ {t.weightKpi}</span>
+            <span className={tc.textSecondary}>{t.weightKpi}</span>
             <span className="font-bold text-amber-500 font-mono">{weightUtilizationPercent}%</span>
           </div>
           <div className={`w-full ${trackBg} h-2 rounded-full overflow-hidden border`}>
@@ -106,7 +106,7 @@ export const MetricsSummaryCard: React.FC<MetricsSummaryCardProps> = ({
         {/* Volume KPI */}
         <div className="space-y-1">
           <div className="flex justify-between text-[11px]">
-            <span className={tc.textSecondary}>📐 {t.volumeKpi}</span>
+            <span className={tc.textSecondary}>{t.volumeKpi}</span>
             <span className="font-bold text-emerald-500 font-mono">{volumeUtilizationPercent}%</span>
           </div>
           <div className={`w-full ${trackBg} h-2 rounded-full overflow-hidden border`}>

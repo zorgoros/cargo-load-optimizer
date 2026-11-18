@@ -1,3 +1,4 @@
+import { Lightbulb, Scale, TriangleAlert } from 'lucide-react';
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
@@ -71,7 +72,7 @@ export const BalanceGaugePanel: React.FC<BalanceGaugePanelProps> = ({
     <div className={`${tc.card} rounded-xl p-3.5 shadow-md space-y-3 transition-colors`}>
       <div className={`flex items-center justify-between border-b ${tc.divider} pb-2.5`}>
         <h3 className={`font-bold text-xs flex items-center gap-1.5 ${tc.textPrimary}`}>
-          <span className="text-base">⚖️</span>
+          <Scale className="w-4 h-4 shrink-0" />
           <span>{t.axleBalanceTitle}</span>
         </h3>
         <div className="flex items-center gap-2">
@@ -103,14 +104,14 @@ export const BalanceGaugePanel: React.FC<BalanceGaugePanelProps> = ({
             ? 'bg-rose-50 border border-rose-200 text-rose-800'
             : 'bg-rose-950/40 border border-rose-800 text-rose-300'
         }`}>
-          <span className="text-sm">⚠️</span>
+          <TriangleAlert className="w-4 h-4 shrink-0 mt-px" />
           <span>{warningMessage}</span>
         </div>
       )}
 
       {balanceRecommendation && (
         <div className={`${tc.innerBox} p-2 rounded-lg text-xs flex items-start gap-2`}>
-          <span className="text-sm">💡</span>
+          <Lightbulb className="w-4 h-4 shrink-0 mt-px" />
           <span className={`leading-relaxed ${tc.textSecondary}`}>{balanceRecommendation}</span>
         </div>
       )}

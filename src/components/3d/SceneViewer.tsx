@@ -1,3 +1,4 @@
+import { BrickWall, Crosshair } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -677,7 +678,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
           }`}
           title={t.wallCutaway}
         >
-          <span>🧱</span>
+          <BrickWall className="w-3.5 h-3.5 shrink-0" />
           <span className="text-[11px]">
             {wallStyle === 'open_cutaway'
               ? t.wallCutaway
@@ -693,7 +694,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
             className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition-colors flex items-center gap-1 font-bold text-[11px] shadow-sm"
             title={t.centerLoad}
           >
-            <span>🎯</span>
+            <Crosshair className="w-3.5 h-3.5 shrink-0" />
             <span>{t.centerLoad}</span>
           </button>
         )}

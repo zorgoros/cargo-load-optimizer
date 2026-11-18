@@ -1,3 +1,4 @@
+import { Lightbulb } from 'lucide-react';
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
@@ -26,7 +27,7 @@ export const ScenarioSelectorPanel: React.FC<ScenarioSelectorPanelProps> = ({
     <div className={`${tc.card} rounded-xl p-3.5 shadow-md space-y-2.5 transition-colors`}>
       <div className={`flex items-center justify-between border-b ${tc.divider} pb-2`}>
         <h3 className={`font-bold text-xs flex items-center gap-1.5 ${tc.textPrimary}`}>
-          <span>💡</span>
+          <Lightbulb className="w-3.5 h-3.5 shrink-0" />
           <span>{t.scenariosTitle}</span>
         </h3>
         <span className={`text-[10px] ${tc.textSecondary}`}>
@@ -61,7 +62,7 @@ export const ScenarioSelectorPanel: React.FC<ScenarioSelectorPanelProps> = ({
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-1.5 truncate">
-                    <span className="text-sm">{sc.icon}</span>
+                    <sc.icon className="w-3.5 h-3.5 shrink-0 text-sky-500" />
                     <span
                       className={`text-[11px] font-bold truncate ${
                         isActive

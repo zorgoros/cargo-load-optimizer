@@ -40,7 +40,7 @@ export const TechnicalViews: React.FC<TechnicalViewsProps> = ({
       <div className={`${tc.card} rounded-xl p-3.5 shadow-md`}>
         <div className="flex items-center justify-between mb-2">
           <h4 className="text-xs font-bold text-sky-500 flex items-center gap-2">
-            <span>📐 {t.topViewTitle}</span>
+            <span>{t.topViewTitle}</span>
             <span className={`text-[10px] font-normal ${tc.textSecondary}`}>
               {t.lengthLabel} {(vL / 1000).toFixed(2)} {t.meters} | {t.widthLabel} {(vW / 1000).toFixed(2)} {t.meters}
             </span>
@@ -108,7 +108,7 @@ export const TechnicalViews: React.FC<TechnicalViewsProps> = ({
       <div className={`${tc.card} rounded-xl p-3.5 shadow-md`}>
         <div className="flex items-center justify-between mb-2">
           <h4 className="text-xs font-bold text-amber-500 flex items-center gap-2">
-            <span>📐 {t.sideViewTitle}</span>
+            <span>{t.sideViewTitle}</span>
             <span className={`text-[10px] font-normal ${tc.textSecondary}`}>
               {t.lengthLabel} {(vL / 1000).toFixed(2)} {t.meters} | {t.heightLabel} {(vH / 1000).toFixed(2)} {t.meters}
             </span>

@@ -1,3 +1,4 @@
+import { Box, Ruler } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { TechnicalViews } from './components/2d/TechnicalViews';
 import { SceneViewer } from './components/3d/SceneViewer';
@@ -214,7 +215,7 @@ export const App: React.FC = () => {
                     : tc.inactiveTab
                 }`}
               >
-                <span>🌐</span>
+                <Box className="w-3.5 h-3.5 shrink-0" />
                 <span>{t.view3D}</span>
               </button>
 
@@ -226,7 +227,7 @@ export const App: React.FC = () => {
                     : tc.inactiveTab
                 }`}
               >
-                <span>📐</span>
+                <Ruler className="w-3.5 h-3.5 shrink-0" />
                 <span>{t.view2D}</span>
               </button>
             </div>

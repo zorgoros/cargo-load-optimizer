@@ -1,3 +1,4 @@
+import { Check, Contrast, Moon, Settings, Sun, X } from 'lucide-react';
 import React from 'react';
 import { Language, translations } from '../../i18n/translations';
 import { getThemeClasses } from '../../styles/themeClasses';
@@ -65,7 +66,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Header */}
         <div className={`p-4 flex items-center justify-between ${modalHeaderBg}`}>
           <div className="flex items-center gap-2">
-            <span className="text-2xl">⚙️</span>
+            <Settings className="w-5 h-5 shrink-0 text-sky-500" />
             <h3 className={`text-base font-bold ${tc.textPrimary}`}>
               {t.settingsTitle}
             </h3>
@@ -73,8 +74,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             onClick={onClose}
             className={`p-1 rounded-lg transition-colors ${tc.textSecondary} hover:${tc.textPrimary}`}
+          aria-label={t.close}
           >
-            ✕
+            <X className="w-4 h-4 shrink-0" />
           </button>
         </div>
 
@@ -93,8 +95,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   'bg-sky-600/20 border-sky-500 text-white'
                 )}`}
               >
-                <span>🇮🇷 فارسی (RTL)</span>
-                {lang === 'fa' && <span className="text-sky-500">✓</span>}
+                <span>فارسی (RTL)</span>
+                {lang === 'fa' && <Check className="w-4 h-4 shrink-0 text-sky-500" />}
               </button>
 
               <button
@@ -104,8 +106,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   'bg-sky-600/20 border-sky-500 text-white'
                 )}`}
               >
-                <span>🇬🇧 English (LTR)</span>
-                {lang === 'en' && <span className="text-sky-500">✓</span>}
+                <span>English (LTR)</span>
+                {lang === 'en' && <Check className="w-4 h-4 shrink-0 text-sky-500" />}
               </button>
             </div>
           </div>
@@ -123,7 +125,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   'bg-amber-500/20 border-amber-500 text-amber-300'
                 )}`}
               >
-                🌙 {t.darkTheme}
+                <Moon className="inline w-3.5 h-3.5 me-1 -mt-0.5" />{t.darkTheme}
               </button>
 
               <button
@@ -133,7 +135,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   'bg-amber-500/20 border-amber-500 text-amber-600'
                 )}`}
               >
-                ☀️ {t.lightTheme}
+                <Sun className="inline w-3.5 h-3.5 me-1 -mt-0.5" />{t.lightTheme}
               </button>
 
               <button
@@ -143,7 +145,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   'bg-yellow-400 text-black border-2 border-yellow-400'
                 )}`}
               >
-                ⚡ {t.contrastTheme}
+                <Contrast className="inline w-3.5 h-3.5 me-1 -mt-0.5" />{t.contrastTheme}
               </button>
             </div>
           </div>
