@@ -13,11 +13,32 @@ interface SceneViewerProps {
   showVoidSpaces: boolean;
   showRails: boolean;
   viewAngle: 'perspective' | 'top' | 'side' | 'front';
+  /** Bumped on every view-button press, so pressing the current view again re-frames the camera */
+  viewNonce?: number;
   clearance?: WallClearance;
   theme?: AppTheme;
   lang?: Language;
   onCenterLoad?: () => void;
   onRegisterCapture?: (fn: () => string) => void;
+}
+
+// Frees GPU memory of everything in a group before it is rebuilt (group.clear() alone leaks geometries and materials).
+function clearGroup(group: THREE.Group) {
+  group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    m.geometry?.dispose();
+    const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+    (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => x.dispose());
+  });
+  group.clear();
+}
+
+// A quiet floor grid: one colour for every line, so no bright axis lines cut through the scene.
+function makeGrid(theme: AppTheme) {
+  const c = theme === 'light' ? 0xcbd5e1 : theme === 'contrast' ? 0x854d0e : 0x1c2638;
+  const grid = new THREE.GridHelper(60, 60, c, c);
+  grid.position.y = -0.495;
+  return grid;
 }
 
 export const SceneViewer: React.FC<SceneViewerProps> = ({
@@ -27,6 +48,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
   showVoidSpaces,
   showRails,
   viewAngle,
+  viewNonce = 0,
   clearance,
   theme = 'dark',
   lang = 'fa',
@@ -110,20 +132,27 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     keyLight.shadow.camera.near = 0.5;
     keyLight.shadow.camera.far = 80;
     keyLight.shadow.bias = -0.0001;
+    keyLight.shadow.normalBias = 0.02;
+    // The default shadow box is 10 m wide, shorter than a wagon; cover the whole vehicle.
+    Object.assign(keyLight.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16 });
     scene.add(keyLight);
+
+    // Invisible ground that only shows the shadows, so the vehicle sits on something.
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.ShadowMaterial({ opacity: isLight ? 0.18 : 0.35 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.49;
+    ground.receiveShadow = true;
+    scene.add(ground);
 
     const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.6);
     fillLight.position.set(-20, 16, -18);
     scene.add(fillLight);
 
     // Ground Grid
-    const gridHelper = new THREE.GridHelper(
-      50,
-      50,
-      isLight ? 0x1d4ed8 : 0x60a5fa,
-      isLight ? 0xcbd5e1 : 0x222d40
-    );
-    gridHelper.position.y = -0.48;
+    const gridHelper = makeGrid(theme);
     gridRef.current = gridHelper;
     scene.add(gridHelper);
 
@@ -137,12 +166,13 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
       onRegisterCapture(() => {
         const prevBg = scene.background;
         const prevFog = scene.fog;
-        const prevGridVis = gridHelper.visible;
+        const grid = gridRef.current;
+        const prevGridVis = grid?.visible ?? false;
 
         // Force crisp studio white background for print
         scene.background = new THREE.Color('#ffffff');
         scene.fog = null;
-        gridHelper.visible = false;
+        if (grid) grid.visible = false;
 
         renderer.render(scene, camera);
         const dataUrl = renderer.domElement.toDataURL('image/png');
@@ -150,7 +180,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
         // Restore active theme background
         scene.background = prevBg;
         scene.fog = prevFog;
-        gridHelper.visible = prevGridVis;
+        if (grid) grid.visible = prevGridVis;
         renderer.render(scene, camera);
 
         return dataUrl;
@@ -166,7 +196,8 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
       rendererRef.current.setSize(w, h);
     };
 
-    window.addEventListener('resize', handleResize);
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(container);
 
     let animationFrameId: number;
     const animate = () => {
@@ -177,7 +208,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     animate();
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      resizeObserver.disconnect();
       cancelAnimationFrame(animationFrameId);
       renderer.dispose();
       controls.dispose();
@@ -196,7 +227,11 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     scene.fog = new THREE.FogExp2(bgColor, 0.012);
 
     if (grid) {
-      grid.material.color = new THREE.Color(isLight ? 0x1d4ed8 : 0x60a5fa);
+      scene.remove(grid);
+      grid.dispose();
+      const next = makeGrid(theme);
+      gridRef.current = next;
+      scene.add(next);
     }
   }, [theme]);
 
@@ -212,28 +247,40 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     const target = new THREE.Vector3(0, vH / 2, 0);
     controls.target.copy(target);
 
-    switch (viewAngle) {
-      case 'top':
-        camera.position.set(0, Math.max(vL, vW) * 1.35, 0.001);
-        break;
-      case 'side':
-        camera.position.set(0, vH / 2, vW * 3.1);
-        break;
-      case 'front':
-        camera.position.set(-vL * 1.25, vH / 2, 0);
-        break;
-      case 'perspective':
-      default:
-        camera.position.set(vL * 0.75, vH * 1.8, vW * 2.3);
-        break;
-    }
+    const radius = 0.5 * Math.hypot(vL, vW, vH);
+    const vFov = THREE.MathUtils.degToRad(camera.fov);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+
+    const dir =
+      viewAngle === 'top' ? new THREE.Vector3(0, 1, 0.0001)
+      : viewAngle === 'side' ? new THREE.Vector3(0, 0, 1)
+      : viewAngle === 'front' ? new THREE.Vector3(-1, 0, 0)
+      : new THREE.Vector3(0.55, 0.5, 0.75);
+    dir.normalize();
+
+    // Start from the bounding sphere (always fits), then move in while every corner of the vehicle stays on screen.
+    const corners = [-1, 1].flatMap((sx) => [0, 1].flatMap((sy) => [-1, 1].map((sz) =>
+      new THREE.Vector3((sx * vL) / 2, sy * vH, (sz * vW) / 2))));
+    const fits = (d: number) => {
+      camera.position.copy(target).addScaledVector(dir, d);
+      camera.lookAt(target);
+      camera.updateMatrixWorld();
+      return corners.every((c) => {
+        const p = c.clone().project(camera);
+        return Math.abs(p.x) <= 0.92 && Math.abs(p.y) <= 0.85;
+      });
+    };
+    let dist = radius / Math.sin(Math.min(vFov, hFov) / 2);
+    for (let i = 0; i < 30 && fits(dist * 0.95); i++) dist *= 0.95;
+    camera.position.copy(target).addScaledVector(dir, dist);
+    controls.maxDistance = Math.max(60, dist * 2.5);
     controls.update();
-  }, [viewAngle, vehicle]);
+  }, [viewAngle, viewNonce, vehicle]);
 
   // Build Detailed 3D Vehicle (Wagon or Container with Industrial Realism)
   useEffect(() => {
     const group = vehicleGroupRef.current;
-    group.clear();
+    clearGroup(group);
 
     const vL = vehicle.internalLength * SCALE;
     const wallH = vehicle.internalHeight * SCALE;
@@ -505,7 +552,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
   // Render Wall Clearance Boundary
   useEffect(() => {
     const group = clearanceGroupRef.current;
-    group.clear();
+    clearGroup(group);
 
     if (!clearance?.enabled) return;
 
@@ -547,7 +594,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
   // Render Cargo Packages (with realistic textures, bevel borders & packaging details)
   useEffect(() => {
     const group = cargoGroupRef.current;
-    group.clear();
+    clearGroup(group);
 
     const vL = vehicle.internalLength * SCALE;
     const vW = vehicle.internalWidth * SCALE;
@@ -556,6 +603,11 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
 
     const placedBoxes = packingResult.placedBoxes;
     if (!placedBoxes || placedBoxes.length === 0) return;
+
+    const geoCache = new Map<string, THREE.BoxGeometry>();
+    const edgeCache = new Map<THREE.BoxGeometry, THREE.EdgesGeometry>();
+    const matCache = new Map<string, THREE.MeshStandardMaterial>();
+    const lineMaterial = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.55 });
 
     placedBoxes.forEach((b) => {
       if (activeLayer > 0 && b.layerIndex !== activeLayer) {
@@ -570,13 +622,24 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
       const posY = b.y * SCALE + bh / 2;
       const posZ = offsetZ + b.z * SCALE + bd / 2;
 
-      // Box Geometry
-      const geometry = new THREE.BoxGeometry(bw - 0.003, bh - 0.003, bd - 0.003);
-      const material = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(b.color),
-        roughness: 0.45,
-        metalness: 0.1,
-      });
+      const geoKey = `${bw}|${bh}|${bd}`;
+      let geometry = geoCache.get(geoKey);
+      if (!geometry) {
+        geometry = new THREE.BoxGeometry(bw - 0.01, bh - 0.01, bd - 0.01);
+        geoCache.set(geoKey, geometry);
+        edgeCache.set(geometry, new THREE.EdgesGeometry(geometry));
+      }
+      const shade = b.layerIndex % 2 === 0 ? 0.84 : 1;
+      const matKey = `${b.color}|${shade}`;
+      let material = matCache.get(matKey);
+      if (!material) {
+        material = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(b.color).multiplyScalar(shade),
+          roughness: 0.6,
+          metalness: 0.05,
+        });
+        matCache.set(matKey, material);
+      }
 
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(posX, posY, posZ);
@@ -584,12 +647,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
       mesh.receiveShadow = true;
 
       // Dark edge line for separation
-      const edges = new THREE.EdgesGeometry(geometry);
-      const lineMaterial = new THREE.LineBasicMaterial({
-        color: 0x1e293b,
-        linewidth: 1,
-      });
-      const wireframe = new THREE.LineSegments(edges, lineMaterial);
+      const wireframe = new THREE.LineSegments(edgeCache.get(geometry), lineMaterial);
       mesh.add(wireframe);
 
       group.add(mesh);
@@ -599,7 +657,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
   // Render Void Spaces
   useEffect(() => {
     const group = voidGroupRef.current;
-    group.clear();
+    clearGroup(group);
 
     if (!showVoidSpaces) return;
 
@@ -702,7 +760,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
 
       {/* Camera hint on Top Left */}
       <div
-        className={`absolute top-3 left-3 px-2 py-1 rounded-lg text-[10px] select-none border backdrop-blur-md ${
+        className={`hidden lg:block absolute top-3 left-3 px-2 py-1 rounded-lg text-[10px] select-none border backdrop-blur-md ${
           theme === 'light'
             ? 'bg-white/80 border-slate-300 text-slate-600'
             : 'bg-slate-900/80 border-slate-800 text-slate-400'

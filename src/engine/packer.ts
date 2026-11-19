@@ -10,6 +10,12 @@ import {
 import { calculateBalanceMetrics } from './balance';
 import { calculateVoidSpaces } from './voidSpaces';
 
+// shortcut: boxes under 5 cm are refused rather than packed; lower it if real cargo that small ever matters.
+const MIN_BOX_MM = 50;
+// shortcut: packing stops at this many boxes (a weightless or tiny box would otherwise place hundreds of thousands
+// and stall the 3D view); real loads in these vehicles stay far below it. Raise it with an instanced 3D renderer.
+const MAX_BOXES = 4000;
+
 interface Orientation {
   name: string;
   dimX: number;
@@ -121,6 +127,11 @@ function simulateGridPacking(
 
   const { dimX, dimY, dimZ } = orient;
 
+  // A field mid-edit can be empty (0) or a few mm: that would loop forever or place millions of boxes and freeze the page.
+  if (!(dimX >= MIN_BOX_MM && dimY >= MIN_BOX_MM && dimZ >= MIN_BOX_MM)) {
+    return createEmptyResult(vehicle, 'dimension_exceeded', clearance);
+  }
+
   if (dimX > effL || dimY > effH || dimZ > effW) {
     return createEmptyResult(vehicle, 'dimension_exceeded', clearance);
   }
@@ -163,6 +174,10 @@ function simulateGridPacking(
 
       for (let iz = 0; iz < countZ; iz++) {
         const zPos = iz * dimZ;
+
+        if (rawBoxes.length >= MAX_BOXES) {
+          break outerLoop;
+        }
 
         if (rawBoxes.length >= targetQuantity) {
           stopReason = 'quantity_fulfilled';

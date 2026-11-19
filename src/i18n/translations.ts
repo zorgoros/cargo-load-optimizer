@@ -179,6 +179,11 @@ export const translations = {
     tabCargo: 'کالا',
     showAllCards: 'نمایش همه',
     showTabs: 'نمایش تب‌ها',
+    stepsTitle: 'تنظیم بار در ۴ مرحله',
+    stepsHint: 'هر مرحله را بررسی کنید و به مرحله بعد بروید',
+    nextStep: 'مرحله بعد',
+    prevStep: 'مرحله قبل',
+    stepsDone: 'همه مراحل بررسی شد',
     // Presets Names and Descriptions
     wagon_covered_4axle: 'واگن مسقف ۴ محوره استاندارد (راه‌آهن)',
     wagon_covered_4axle_desc: 'واگن سرپوشیده استاندارد مناسب غلات کیسه‌ای، کارتن، عدل و بارهای آسیب‌پذیر در برابر شرایط جوی',
@@ -382,6 +387,11 @@ export const translations = {
     tabCargo: 'Cargo',
     showAllCards: 'Show All',
     showTabs: 'Show Tabs',
+    stepsTitle: 'Set up the load in 4 steps',
+    stepsHint: 'Check each step, then go to the next one',
+    nextStep: 'Next step',
+    prevStep: 'Back',
+    stepsDone: 'All steps checked',
     // Presets Names and Descriptions
     wagon_covered_4axle: 'Standard 4-Axle Covered Boxcar',
     wagon_covered_4axle_desc: 'Standard covered boxcar for bagged grains, cartons, bales and weather-sensitive cargo',

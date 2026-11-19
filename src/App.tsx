@@ -1,4 +1,4 @@
-import { Box, Ruler } from 'lucide-react';
+import { Box, Check, ChevronLeft, ChevronRight, Ruler } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { TechnicalViews } from './components/2d/TechnicalViews';
 import { SceneViewer } from './components/3d/SceneViewer';
@@ -29,6 +29,10 @@ import {
 const sitePrefs = (() => {
   try { return JSON.parse(localStorage.getItem('mostahub-display') || '{}'); } catch { return {}; }
 })();
+
+// Setup order: the inputs (vehicle, cargo) first, then placement, then the scenarios built from them.
+const STEPS = ['vehicle', 'cargo', 'alignment', 'scenarios'] as const;
+type StepId = (typeof STEPS)[number];
 
 export const App: React.FC = () => {
   const [lang, setLang] = useState<Language>(sitePrefs.lang === 'fa' ? 'fa' : 'en');
@@ -73,12 +77,33 @@ export const App: React.FC = () => {
   const [activeLayer, setActiveLayer] = useState<number>(0);
   const [showVoidSpaces, setShowVoidSpaces] = useState<boolean>(true);
   const [showRails, setShowRails] = useState<boolean>(true);
-  const [viewAngle, setViewAngle] = useState<'perspective' | 'top' | 'side' | 'front'>('perspective');
+  const [viewAngle, setViewAngleState] = useState<'perspective' | 'top' | 'side' | 'front'>('perspective');
+  const [viewNonce, setViewNonce] = useState(0);
+  const setViewAngle = (a: 'perspective' | 'top' | 'side' | 'front') => { setViewAngleState(a); setViewNonce((n) => n + 1); };
   const [activeTab, setActiveTab] = useState<'3d' | '2d'>('3d');
 
   // Right Panel Tab Navigation (To keep it ultra-compact and avoid endless scrolling)
-  const [activeRightTab, setActiveRightTab] = useState<'scenarios' | 'alignment' | 'vehicle' | 'cargo'>('scenarios');
+  const [activeRightTab, setActiveRightTab] = useState<StepId>('vehicle');
   const [showAllCards, setShowAllCards] = useState<boolean>(false);
+  const stepperRef = useRef<HTMLDivElement>(null);
+  const [visitedSteps, setVisitedSteps] = useState<StepId[]>(['vehicle']);
+  const goToStep = (id: StepId) => {
+    setActiveRightTab(id);
+    setShowAllCards(false);
+    setVisitedSteps((v) => (v.includes(id) ? v : [...v, id]));
+    // Next / Back sit under the panel: bring the step bar back into view when it has scrolled away (phones).
+    if ((stepperRef.current?.getBoundingClientRect().top ?? 0) < 0) {
+      stepperRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  };
+  const stepIndex = STEPS.indexOf(activeRightTab);
+  const stepLabels: Record<StepId, string> = {
+    vehicle: t.tabVehicle,
+    cargo: t.tabCargo,
+    alignment: t.tabAlignment,
+    scenarios: t.tabScenarios,
+  };
+  const numLocale = lang === 'fa' ? 'fa-IR' : 'en-US';
 
   // 3D Perspective Snapshot Capture
   const captureRef = useRef<(() => string) | null>(null);
@@ -142,6 +167,8 @@ export const App: React.FC = () => {
     });
     setActiveScenarioId('balanced_axles');
     setActiveLayer(0);
+    setActiveRightTab('vehicle');
+    setVisitedSteps(['vehicle']);
     setShowVoidSpaces(true);
     setViewAngle('perspective');
   };
@@ -198,11 +225,12 @@ export const App: React.FC = () => {
       />
 
       {/* Main Container */}
-      <main className="flex-1 p-3 sm:p-5 flex flex-col xl:flex-row gap-0 max-w-[2100px] mx-auto w-full relative">
+      <main
+        style={{ '--split': `${splitPercent}%` } as React.CSSProperties}
+        className="flex-1 p-3 sm:p-5 flex flex-col xl:flex-row gap-3 xl:gap-0 max-w-[2100px] mx-auto w-full relative"
+      >
         {/* Left Section: 3D / 2D Viewport & Visuals */}
-        <div
-          style={{ width: `${splitPercent}%` }}
-          className="flex flex-col gap-3 pr-0 xl:pr-3 min-w-[340px]"
+        <div className="flex flex-col gap-3 w-full xl:w-[var(--split)] xl:pe-3 min-w-0 xl:min-w-[340px]"
         >
           {/* Mode Tabs */}
           <div className={`${tc.card} p-1.5 rounded-xl flex items-center justify-between transition-colors`}>
@@ -247,6 +275,7 @@ export const App: React.FC = () => {
                 showVoidSpaces={showVoidSpaces}
                 showRails={showRails}
                 viewAngle={viewAngle}
+                viewNonce={viewNonce}
                 clearance={clearance}
                 theme={theme}
                 lang={lang}
@@ -304,9 +333,7 @@ export const App: React.FC = () => {
         </div>
 
         {/* Right Section: Compact Configuration Dashboard */}
-        <div
-          style={{ width: `${100 - splitPercent}%` }}
-          className="flex flex-col gap-2.5 pl-0 xl:pl-3 overflow-y-auto min-w-[340px]"
+        <div className="flex flex-col gap-2.5 w-full xl:w-[calc(100%-var(--split))] xl:ps-3 min-w-0 xl:min-w-[340px]"
         >
           {/* Key KPI Metrics Card */}
           <MetricsSummaryCard
@@ -315,92 +342,78 @@ export const App: React.FC = () => {
             lang={lang}
           />
 
-          {/* Compact Tab Switcher for Right Column */}
-          <div className={`${tc.card} rounded-xl p-1 flex items-center justify-between text-xs select-none transition-colors`}>
-            <div className="flex items-center gap-1 flex-1 min-w-0">
+          {/* Step-by-step setup: numbered steps, a check on each step already opened, and Back / Next under the panel */}
+          <div ref={stepperRef} className={`${tc.card} rounded-xl p-3 space-y-3 select-none transition-colors border-t-2 !border-t-sky-500 scroll-mt-24`}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className={`text-sm ${tc.textPrimary}`}>{t.stepsTitle}</h2>
+                <p className={`text-[11px] ${tc.textSecondary}`}>
+                  {visitedSteps.length === STEPS.length ? `✓ ${t.stepsDone}` : t.stepsHint}
+                </p>
+              </div>
               <button
-                onClick={() => setActiveRightTab('scenarios')}
-                className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all truncate ${
-                  activeRightTab === 'scenarios' && !showAllCards
-                    ? tc.activeTab
-                    : tc.inactiveTab
+                onClick={() => setShowAllCards(!showAllCards)}
+                className={`shrink-0 px-2 py-1 rounded-lg text-[11px] border transition-colors ${
+                  showAllCards
+                    ? 'bg-sky-600/20 text-sky-500 border-sky-500/40 font-bold'
+                    : theme === 'light'
+                    ? 'bg-slate-100 text-slate-600 border-slate-300 hover:text-slate-900'
+                    : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
                 }`}
+                title={t.continuousViewTooltip}
               >
-                {t.tabScenarios}
-              </button>
-
-              <button
-                onClick={() => setActiveRightTab('alignment')}
-                className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all truncate ${
-                  activeRightTab === 'alignment' && !showAllCards
-                    ? tc.activeTab
-                    : tc.inactiveTab
-                }`}
-              >
-                {t.tabAlignment}
-              </button>
-
-              <button
-                onClick={() => setActiveRightTab('vehicle')}
-                className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all truncate ${
-                  activeRightTab === 'vehicle' && !showAllCards
-                    ? tc.activeTab
-                    : tc.inactiveTab
-                }`}
-              >
-                {t.tabVehicle}
-              </button>
-
-              <button
-                onClick={() => setActiveRightTab('cargo')}
-                className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all truncate ${
-                  activeRightTab === 'cargo' && !showAllCards
-                    ? tc.activeTab
-                    : tc.inactiveTab
-                }`}
-              >
-                {t.tabCargo}
+                {showAllCards ? t.showTabs : t.showAllCards}
               </button>
             </div>
 
-            <button
-              onClick={() => setShowAllCards(!showAllCards)}
-              className={`mr-1 px-2 py-1 rounded text-[10px] border transition-colors ${
-                showAllCards
-                  ? 'bg-sky-600/20 text-sky-500 border-sky-500/40 font-bold'
-                  : theme === 'light'
-                  ? 'bg-slate-100 text-slate-600 border-slate-300 hover:text-slate-900'
-                  : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
-              }`}
-              title={t.continuousViewTooltip}
-            >
-              {showAllCards ? t.showTabs : t.showAllCards}
-            </button>
+            <ol className="grid grid-cols-4">
+              {STEPS.map((id, i) => {
+                const active = activeRightTab === id && !showAllCards;
+                const done = visitedSteps.includes(id) && !active;
+                return (
+                  <li key={id} className="relative flex">
+                    {/* connector to the next step */}
+                    {i < STEPS.length - 1 && (
+                      <span
+                        aria-hidden
+                        className={`absolute top-[17px] start-[calc(50%+18px)] end-[calc(-50%+18px)] h-0.5 rounded ${
+                          visitedSteps.includes(STEPS[i + 1]) ? 'bg-emerald-500' : theme === 'light' ? 'bg-slate-200' : 'bg-slate-700'
+                        }`}
+                      />
+                    )}
+                    <button
+                      onClick={() => goToStep(id)}
+                      aria-current={active ? 'step' : undefined}
+                      className="flex-1 min-w-0 flex flex-col items-center gap-1 py-0.5 rounded-lg group"
+                    >
+                      <span
+                        className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-black border-2 transition-all ${
+                          active
+                            ? 'bg-sky-600 border-sky-400 text-white ring-4 ring-sky-500/25 scale-110'
+                            : done
+                            ? 'bg-emerald-500 border-emerald-400 text-white'
+                            : theme === 'light'
+                            ? 'bg-white border-slate-300 text-slate-500 group-hover:border-sky-400'
+                            : 'bg-slate-950 border-slate-600 text-slate-300 group-hover:border-sky-400'
+                        }`}
+                      >
+                        {done ? <Check className="w-4 h-4" strokeWidth={3} /> : (i + 1).toLocaleString(numLocale)}
+                      </span>
+                      <span
+                        className={`text-[11px] leading-tight text-center w-full truncate px-0.5 ${
+                          active ? 'text-sky-500 font-bold' : done ? 'text-emerald-500 font-semibold' : tc.textSecondary
+                        }`}
+                      >
+                        {stepLabels[id]}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
 
-          {/* Panel Contents (Render active tab OR all cards) */}
-          {(showAllCards || activeRightTab === 'scenarios') && (
-            <ScenarioSelectorPanel
-              scenarios={scenarios}
-              activeScenarioId={activeScenarioId}
-              onSelectScenario={handleSelectScenario}
-              lang={lang}
-              theme={theme}
-            />
-          )}
-
-          {(showAllCards || activeRightTab === 'alignment') && (
-            <AlignmentAndClearancePanel
-              clearance={clearance}
-              onChangeClearance={setClearance}
-              alignment={alignment}
-              onChangeAlignment={setAlignment}
-              onAutoBalance={handleAutoBalance}
-              theme={theme}
-              lang={lang}
-            />
-          )}
-
+          {/* Panel Contents (Render active tab OR all cards), in step order */}
           {(showAllCards || activeRightTab === 'vehicle') && (
             <VehicleConfigPanel
               vehicle={vehicle}
@@ -417,6 +430,51 @@ export const App: React.FC = () => {
               theme={theme}
               lang={lang}
             />
+          )}
+
+          {(showAllCards || activeRightTab === 'alignment') && (
+            <AlignmentAndClearancePanel
+              clearance={clearance}
+              onChangeClearance={setClearance}
+              alignment={alignment}
+              onChangeAlignment={setAlignment}
+              onAutoBalance={handleAutoBalance}
+              theme={theme}
+              lang={lang}
+            />
+          )}
+
+          {(showAllCards || activeRightTab === 'scenarios') && (
+            <ScenarioSelectorPanel
+              scenarios={scenarios}
+              activeScenarioId={activeScenarioId}
+              onSelectScenario={handleSelectScenario}
+              lang={lang}
+              theme={theme}
+            />
+          )}
+
+          {!showAllCards && (
+            <div className="flex items-center justify-between gap-2">
+              {stepIndex > 0 ? (
+                <button
+                  onClick={() => goToStep(STEPS[stepIndex - 1])}
+                  className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1 ${tc.inactiveTab}`}
+                >
+                  <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
+                  {t.prevStep}
+                </button>
+              ) : <span />}
+              {stepIndex < STEPS.length - 1 && (
+                <button
+                  onClick={() => goToStep(STEPS[stepIndex + 1])}
+                  className="px-4 py-2 rounded-lg text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 shadow-md shadow-sky-600/20 flex items-center gap-1.5"
+                >
+                  {t.nextStep}: {stepLabels[STEPS[stepIndex + 1]]}
+                  <ChevronRight className="w-4 h-4 rtl:rotate-180" />
+                </button>
+              )}
+            </div>
           )}
         </div>
       </main>
