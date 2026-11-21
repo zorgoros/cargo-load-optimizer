@@ -1,4 +1,4 @@
-import { Box, Check, ChevronLeft, ChevronRight, Ruler } from 'lucide-react';
+import { Box, Check, ChevronLeft, ChevronRight, LayoutGrid, Maximize2, Ruler } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { TechnicalViews } from './components/2d/TechnicalViews';
 import { SceneViewer } from './components/3d/SceneViewer';
@@ -23,6 +23,7 @@ import { getThemeClasses } from './styles/themeClasses';
 import {
   AlignmentStrategy,
   CargoItemDefinition,
+  LoadOption,
   PackingResult,
   VehicleDefinition,
   WallClearance,
@@ -38,12 +39,27 @@ interface SetupCase {
   clearance: WallClearance;
   alignment: AlignmentStrategy;
 }
-// A case's result: its mixed load, or the package it has open (compare mode packs each package alone).
-const setupResult = (c: SetupCase): PackingResult => {
-  const i = Math.min(c.activeCargo, c.cargos.length - 1);
-  return c.cargoMode === 'mix' && c.cargos.length > 1
-    ? packMixed(c.vehicle, c.cargos, c.clearance, c.alignment)
-    : packVehicle(c.vehicle, c.cargos[i], c.clearance, c.alignment);
+const isMixed = (c: SetupCase) => c.cargoMode === 'mix' && c.cargos.length > 1;
+// A case's loads: its mixed load, or each package alone in the vehicle (compare mode).
+const setupResults = (c: SetupCase): PackingResult[] =>
+  isMixed(c) ? [packMixed(c.vehicle, c.cargos, c.clearance, c.alignment)] : c.cargos.map((x) => packVehicle(c.vehicle, x, c.clearance, c.alignment));
+// The load a case shows when it is one row: the mix, or the package it has open.
+const shownIndex = (c: SetupCase) => (isMixed(c) ? 0 : Math.min(c.activeCargo, c.cargos.length - 1));
+
+// What one package weighs in a load (total-weight mode spreads the total), and a mix's types with their counts.
+const round1 = (v: number) => Math.round(v * 10) / 10;
+const loadOf = (cargos: CargoItemDefinition[], k: number, r: PackingResult, mixed: boolean): Pick<LoadOption, 'cargo' | 'mix'> => {
+  if (mixed && r.perCargo) {
+    return {
+      cargo: cargos[k],
+      mix: cargos.map((c, i) => {
+        const p = r.perCargo![i];
+        return { cargo: { ...c, weightKg: p.count ? round1(p.weightKg / p.count) : c.weightKg }, count: p.count };
+      }),
+    };
+  }
+  const c = cargos[k];
+  return { cargo: c.weightMode === 'total' && r.totalBoxesCount ? { ...c, weightKg: round1(r.totalWeightKg / r.totalBoxesCount) } : c };
 };
 
 // The language and theme a reader chose in mostahub.com's display settings (same origin), if any. English and dark otherwise.
@@ -156,21 +172,39 @@ export const App: React.FC = () => {
   };
   const numLocale = lang === 'fa' ? 'fa-IR' : 'en-US';
 
-  // 3D Perspective Snapshot Capture
+  // 3D Perspective Snapshot Capture: one option in the open 3D view keeps the reader's own camera; otherwise
+  // a hidden viewer draws each option in turn, all framed alike, so the report's images compare like for like.
   const captureRef = useRef<(() => string) | null>(null);
-  const [snapshot3D, setSnapshot3D] = useState<string>('');
+  const shotCaptureRef = useRef<(() => string) | null>(null);
+  const [snapshots, setSnapshots] = useState<string[]>([]);
+  const [shot, setShot] = useState<number | null>(null);
 
   const handleOpenExportModal = () => {
-    if (captureRef.current) {
+    setSnapshots([]);
+    if (options.length === 1 && activeTab === '3d' && captureRef.current) {
       try {
-        const imgUrl = captureRef.current();
-        setSnapshot3D(imgUrl);
+        setSnapshots([captureRef.current()]);
       } catch (err) {
         console.error('Failed to capture snapshot:', err);
       }
+    } else {
+      setShot(0);
     }
     setIsExportModalOpen(true);
   };
+  useEffect(() => {
+    if (shot === null) return;
+    // two frames: the hidden viewer rebuilds its scene for this option, then draws it
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => {
+        let img = '';
+        try { img = shotCaptureRef.current?.() ?? ''; } catch (err) { console.error('Failed to capture snapshot:', err); }
+        setSnapshots((list) => Object.assign([...list], { [shot]: img }));
+        setShot(shot + 1 < options.length ? shot + 1 : null);
+      });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [shot]);
 
   // Interactive Resizable Splitter
   const [splitPercent, setSplitPercent] = useState<number>(55);
@@ -213,9 +247,11 @@ export const App: React.FC = () => {
     setActiveCase(list.length > 1 ? next : 0);
   };
   const renameCase = (name: string) => setCases(cases.map((c, j) => (j === activeCase ? { ...c, name } : c)));
+  // The cases not open are packed once per change to them, not on every render (the side-by-side 3D rebuilds on a new result).
+  const otherResults = useMemo(() => cases.map((c, i) => (i === activeCase ? [] : setupResults(c))), [cases, activeCase]);
   const caseRows = cases.length > 1
     ? cases.map((c, i) => {
-        const s = i === activeCase ? live : c, r = i === activeCase ? packingResult : setupResult(s);
+        const s = i === activeCase ? live : c, r = i === activeCase ? packingResult : otherResults[i][shownIndex(s)];
         const one = s.cargos[Math.min(s.activeCargo, s.cargos.length - 1)];
         return {
           name: c.name, vehicle: vName(s.vehicle), isWagon: s.vehicle.category === 'wagon', result: r,
@@ -226,32 +262,44 @@ export const App: React.FC = () => {
       })
     : [];
 
-  // Every option's gaps side by side, for step 3 and the report: the cases, then the open case's packages.
-  const gapRows = [
-    ...caseRows.map((c, i) => ({ label: `${(i + 1).toLocaleString(numLocale)}. ${c.name}`, gaps: c.result.gaps, active: i === activeCase, open: () => switchCase(i) })),
-    ...(comparison ?? []).map((r, i) => ({
-      label: `${(i + 1).toLocaleString(numLocale)}. ${(translations[lang] as any)[cargos[i].id] || cargos[i].name}`,
-      gaps: r.gaps, active: i === Math.min(activeCargo, cargos.length - 1), open: () => setActiveCargo(i),
-    })),
-  ];
+  // Every loaded vehicle under comparison, in one list: each case, and each package of a case that compares
+  // packages. The side-by-side 3D and 2D, step 3's gaps, the print, Word and Excel all read this list.
+  const cName = (c: CargoItemDefinition) => (translations[lang] as any)[c.id] || c.name;
+  const options: LoadOption[] = (cases.length > 1 ? cases.map((c, i) => (i === activeCase ? live : c)) : [live])
+    .flatMap((s, ci) => {
+      const open = cases.length < 2 || ci === activeCase;
+      const results = open ? (mixed ? [packingResult] : comparison ?? [packingResult]) : otherResults[ci];
+      const shown = shownIndex(s);
+      return results.map((r, k) => {
+        const own = isMixed(s) ? translations[lang].mixOf.replace('{n}', s.cargos.length.toLocaleString(numLocale)) : cName(s.cargos[isMixed(s) ? shown : k]);
+        return {
+          label: cases.length < 2 ? own : results.length > 1 ? `${cases[ci].name} · ${own}` : cases[ci].name,
+          vehicle: s.vehicle,
+          ...loadOf(s.cargos, isMixed(s) ? shown : k, r, isMixed(s)),
+          result: r,
+          clearance: s.clearance,
+          active: open && (results.length === 1 || k === shown),
+          open: () => {
+            if (!open) switchCase(ci);
+            if (results.length > 1) setActiveCargo(k);
+          },
+        };
+      });
+    })
+    .map((o, i) => ({ ...o, label: `${(i + 1).toLocaleString(numLocale)}. ${o.label}` }));
+  const openLabel = options.length > 1 ? options.find((o) => o.active)?.label : undefined;
 
-  // Reports print one package's weight: in total-weight mode, the share each package carries.
-  const reportCargo = cargo.weightMode === 'total' && packingResult.totalBoxesCount
-    ? { ...cargo, weightKg: Math.round((packingResult.totalWeightKg / packingResult.totalBoxesCount) * 10) / 10 }
-    : cargo;
+  // Side by side: every option live in its own small 3D (or 2D) view; any can be turned off.
+  const [showAll, setShowAll] = useState(false);
+  const [hiddenViews, setHiddenViews] = useState<number[]>([]);
+  useEffect(() => setHiddenViews([]), [options.length]);
+  const grid = showAll && options.length > 1;
+  const views = options.map((o, i) => ({ o, i })).filter(({ i }) => !hiddenViews.includes(i));
 
   // Smart Alternative Scenarios
   const scenarios = useMemo(() => {
     return generateSmartScenarios(vehicle, mixed ? cargos : [cargo], clearance, mixed);
   }, [vehicle, cargos, cargo, mixed, clearance]);
-
-  // Mixed reports list every type: its count and the weight one package of it carries.
-  const reportMix = mixed && packingResult.perCargo
-    ? cargos.map((c, i) => {
-        const p = packingResult.perCargo![i];
-        return { cargo: { ...c, weightKg: p.count ? Math.round((p.weightKg / p.count) * 10) / 10 : c.weightKg }, count: p.count };
-      })
-    : undefined;
 
   const handleSelectScenario = (scenario: PackingScenario) => {
     setActiveScenarioId(scenario.id);
@@ -356,7 +404,7 @@ export const App: React.FC = () => {
         >
           {/* Mode Tabs */}
           <div className={`${tc.card} p-1.5 rounded-xl flex items-center justify-between transition-colors`}>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => setActiveTab('3d')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
@@ -380,6 +428,17 @@ export const App: React.FC = () => {
                 <Ruler className="w-3.5 h-3.5 shrink-0" />
                 <span>{t.view2D}</span>
               </button>
+
+              {options.length > 1 && (
+                <button
+                  onClick={() => setShowAll(!showAll)}
+                  aria-pressed={showAll}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${showAll ? tc.activeTab : tc.inactiveTab}`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.showAllViews} ({options.length.toLocaleString(numLocale)})</span>
+                </button>
+              )}
             </div>
 
             <div className={`text-[11px] ${tc.textSecondary} px-2 truncate hidden md:block`}>
@@ -387,9 +446,77 @@ export const App: React.FC = () => {
             </div>
           </div>
 
+          {grid && (
+            <div className={`${tc.card} p-1.5 rounded-xl flex flex-wrap items-center gap-1.5 text-[11px]`}>
+              <button
+                onClick={() => setHiddenViews([])}
+                className={`px-2 py-1 rounded-lg font-bold ${hiddenViews.length ? tc.inactiveTab : tc.activeTab}`}
+              >
+                {t.allViews}
+              </button>
+              {options.map((o, i) => {
+                const on = !hiddenViews.includes(i);
+                return (
+                  <button
+                    key={i}
+                    aria-pressed={on}
+                    // the last view shown stays on
+                    onClick={() => setHiddenViews((h) => (on ? (views.length > 1 ? [...h, i] : h) : h.filter((x) => x !== i)))}
+                    className={`px-2 py-1 rounded-lg border flex items-center gap-1 max-w-[16rem] ${on ? 'bg-sky-600/20 border-sky-500 font-bold' : `${tc.innerBox} opacity-60`}`}
+                  >
+                    {on && <Check className="w-3 h-3 shrink-0" />}
+                    <span className="truncate">{o.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* 3D Canvas / 2D Schematics Viewport */}
           <div className="w-full">
-            {activeTab === '3d' ? (
+            {grid ? (
+              <div className={`grid gap-2 ${views.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+                {views.map(({ o, i }) => (
+                  <div key={i} className={`${tc.card} rounded-2xl p-1.5 space-y-1.5 border-2 ${o.active ? '!border-sky-500' : ''}`}>
+                    <div className="flex items-center gap-1.5 text-[11px] px-1">
+                      <button onClick={o.open} aria-pressed={o.active} title={o.label} className={`flex-1 min-w-0 truncate text-start font-bold ${o.active ? 'text-sky-500' : tc.textPrimary}`}>
+                        {o.label}
+                      </button>
+                      <span className={`shrink-0 font-mono ${tc.textSecondary}`}>
+                        {o.result.totalBoxesCount.toLocaleString(numLocale)} · {o.result.volumeUtilizationPercent.toLocaleString(numLocale, { maximumFractionDigits: 1 })}{lang === 'fa' ? '٪' : '%'}
+                      </span>
+                      <button
+                        onClick={() => { o.open(); setShowAll(false); }}
+                        aria-label={t.openLarge}
+                        title={t.openLarge}
+                        className={`shrink-0 p-1 rounded-md ${tc.inactiveTab}`}
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {activeTab === '3d' ? (
+                      <SceneViewer
+                        compact
+                        vehicle={o.vehicle}
+                        packingResult={o.result}
+                        activeLayer={activeLayer}
+                        showVoidSpaces={showVoidSpaces}
+                        showRails={showRails}
+                        viewAngle={viewAngle}
+                        viewNonce={viewNonce}
+                        clearance={o.clearance}
+                        theme={theme}
+                        lang={lang}
+                      />
+                    ) : (
+                      <div className="overflow-y-auto max-h-[420px] p-1">
+                        <TechnicalViews vehicle={o.vehicle} packingResult={o.result} theme={theme} lang={lang} />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : activeTab === '3d' ? (
               <SceneViewer
                 vehicle={vehicle}
                 packingResult={packingResult}
@@ -421,7 +548,7 @@ export const App: React.FC = () => {
           {/* Layer and View Controls */}
           {activeTab === '3d' && (
             <LayerControlPanel
-              maxLayers={packingResult.maxLayers}
+              maxLayers={grid ? Math.max(...views.map(({ o }) => o.result.maxLayers)) : packingResult.maxLayers}
               activeLayer={activeLayer}
               onChangeActiveLayer={setActiveLayer}
               showVoidSpaces={showVoidSpaces}
@@ -439,6 +566,7 @@ export const App: React.FC = () => {
           <BalanceGaugePanel
             balance={packingResult.balance}
             vehicle={vehicle}
+            optionLabel={openLabel}
             onAutoBalance={handleAutoBalance}
             theme={theme}
             lang={lang}
@@ -472,6 +600,7 @@ export const App: React.FC = () => {
           {/* Key KPI Metrics Card */}
           <MetricsSummaryCard
             result={packingResult}
+            optionLabel={openLabel}
             theme={theme}
             lang={lang}
           />
@@ -568,6 +697,7 @@ export const App: React.FC = () => {
               onChangeMode={setCargoMode}
               comparison={comparison}
               mixed={mixed ? packingResult : null}
+              isWagon={vehicle.category === 'wagon'}
               theme={theme}
               lang={lang}
             />
@@ -593,7 +723,7 @@ export const App: React.FC = () => {
               onChangeAlignment={setAlignment}
               onAutoBalance={handleAutoBalance}
               gaps={packingResult.gaps}
-              compareGaps={gapRows}
+              options={options}
               theme={theme}
               lang={lang}
             />
@@ -638,17 +768,32 @@ export const App: React.FC = () => {
       <ExportModal
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
-        vehicle={vehicle}
-        cargo={reportCargo}
-        mix={reportMix}
-        result={packingResult}
-        compare={comparison ? { cargos, results: comparison, active: Math.min(activeCargo, cargos.length - 1) } : undefined}
-        cases={caseRows.length > 1 ? { rows: caseRows, active: activeCase } : undefined}
-        gapRows={gapRows}
+        options={options}
+        snapshots={snapshots}
         lang={lang}
-        snapshot3D={snapshot3D}
         theme={theme}
       />
+
+      {/* The report's 3D images: drawn here, off screen, one option at a time */}
+      {shot !== null && options[shot] && (
+        <div aria-hidden className="fixed top-0 w-[960px] pointer-events-none" style={{ left: -10000 }}>
+          <SceneViewer
+            vehicle={options[shot].vehicle}
+            packingResult={options[shot].result}
+            activeLayer={activeLayer}
+            showVoidSpaces={showVoidSpaces}
+            showRails={showRails}
+            viewAngle={viewAngle}
+            viewNonce={viewNonce}
+            clearance={options[shot].clearance}
+            theme={theme}
+            lang={lang}
+            onRegisterCapture={(fn) => {
+              shotCaptureRef.current = fn;
+            }}
+          />
+        </div>
+      )}
 
       {/* Settings Modal */}
       <SettingsModal

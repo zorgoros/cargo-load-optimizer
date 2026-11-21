@@ -17,13 +17,14 @@ interface MultiCargoPanelProps {
   onChangeMode: (mode: CargoMode) => void;
   comparison: PackingResult[] | null; // compare mode: one result per package, each in its own vehicle
   mixed: PackingResult | null; // mix mode: the one shared vehicle
+  isWagon?: boolean; // a wagon shows each package's bogie split, as the cases table and the report do
   theme?: AppTheme;
   lang?: Language;
 }
 
 // Several package types: pick one to edit, then compare them (each alone in the vehicle) or mix them in one vehicle.
 export const MultiCargoPanel: React.FC<MultiCargoPanelProps> = ({
-  cargos, activeIndex, onSelect, onAdd, onRemove, mode, onChangeMode, comparison, mixed, theme = 'dark', lang = 'fa',
+  cargos, activeIndex, onSelect, onAdd, onRemove, mode, onChangeMode, comparison, mixed, isWagon = false, theme = 'dark', lang = 'fa',
 }) => {
   const t = translations[lang];
   const tc = getThemeClasses(theme);
@@ -75,7 +76,7 @@ export const MultiCargoPanel: React.FC<MultiCargoPanelProps> = ({
               <table className="w-full text-[11px]">
                 <thead><tr className={`border-b ${tc.divider}`}>
                   <th className={th}>{t.colPackage}</th><th className={th}>{t.colSize}</th><th className={th}>{t.colCount}</th>
-                  <th className={th}>{t.colWeightT}</th><th className={th}>{t.colVolumePct}</th><th className={th}>{t.colWeightPct}</th>
+                  <th className={th}>{t.colWeightT}</th><th className={th}>{t.colVolumePct}</th><th className={th}>{t.colWeightPct}</th>{isWagon && <th className={th}>{t.colBogies}</th>}
                 </tr></thead>
                 <tbody>
                   {comparison.map((r, i) => {
@@ -88,6 +89,7 @@ export const MultiCargoPanel: React.FC<MultiCargoPanelProps> = ({
                         <td className="p-1.5 font-mono">{num(r.totalWeightKg / 1000, 1)}</td>
                         <td className={`p-1.5 font-mono ${r.volumeUtilizationPercent === best && best > 0 ? 'text-emerald-500 font-bold' : ''}`}>{num(r.volumeUtilizationPercent, 1)}{lang === 'fa' ? '٪' : '%'}</td>
                         <td className={`p-1.5 font-mono ${r.stopReason === 'over_payload' ? 'text-rose-500 font-bold' : ''}`}>{num(r.weightUtilizationPercent, 1)}{lang === 'fa' ? '٪' : '%'}</td>
+                        {isWagon && <td className="p-1.5 font-mono" dir="ltr">{r.totalBoxesCount ? `${num(r.balance.frontBogiePercent)}/${num(r.balance.rearBogiePercent)}` : '—'}</td>}
                       </tr>
                     );
                   })}

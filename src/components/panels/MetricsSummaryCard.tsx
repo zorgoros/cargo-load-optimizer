@@ -6,12 +6,14 @@ import { PackingResult } from '../../types/cargo';
 
 interface MetricsSummaryCardProps {
   result: PackingResult;
+  optionLabel?: string; // which compared option these figures belong to
   theme?: AppTheme;
   lang?: Language;
 }
 
 export const MetricsSummaryCard: React.FC<MetricsSummaryCardProps> = ({
   result,
+  optionLabel,
   theme = 'dark',
   lang = 'fa',
 }) => {
@@ -74,6 +76,7 @@ export const MetricsSummaryCard: React.FC<MetricsSummaryCardProps> = ({
 
   return (
     <div className={`${tc.card} rounded-xl p-3 shadow-md space-y-2 transition-colors`}>
+      {optionLabel && <p className="text-[11px] font-bold text-sky-500 truncate">{t.openOption}: {optionLabel}</p>}
       {/* Top Row: Total Count & Reason */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">

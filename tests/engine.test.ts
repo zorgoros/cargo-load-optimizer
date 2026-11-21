@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { packMixed, packVehicle } from '../src/engine/packer';
 import { STANDARD_WAGONS } from '../src/presets/wagons';
 import { CargoItemDefinition } from '../src/types/cargo';
+import { comparisonTables } from '../src/utils/reportTables';
 
 const highSided = STANDARD_WAGONS.find((w) => w.id === 'wagon_high_sided_4axle')!; // 12770 × 2780 × 1960 mm, 67 t
 const euroPallet: CargoItemDefinition = {
@@ -82,4 +83,21 @@ test('mixed without counts: the packages share the length equally, so none is le
   assert.ok(fixedFirst.perCargo![1].count > 0 && fixedFirst.perCargo![2].count > 0, 'both uncounted types get space');
   const fixedLast = packMixed(highSided, [cottonBale, { ...euroPallet, requestedQuantity: 6 }]);
   assert.equal(fixedLast.perCargo![1].count, 6, 'space is kept for a counted type further down the list');
+});
+
+test('report: every compared option is a row in every section, a mix a row per type (owner, 2026-11-21)', () => {
+  const big = { ...euroPallet, id: 'q', name: 'Big', length: 1200, width: 1200, color: '#fef08a' };
+  const mixed = packMixed(highSided, [euroPallet, big], undefined, { longitudinal: 'front', lateral: 'center' });
+  const options = [
+    { label: '1. euro', vehicle: highSided, cargo: euroPallet, result: packVehicle(highSided, euroPallet, undefined, { longitudinal: 'front', lateral: 'left' }) },
+    { label: '2. mix', vehicle: highSided, cargo: euroPallet, mix: [{ cargo: euroPallet, count: 3 }, { cargo: big, count: 2 }], result: mixed },
+  ];
+  const { specs, balance } = comparisonTables(options, 'en', (v) => v);
+  const [vehicles, cargo, results] = specs;
+  for (const table of [vehicles, results, ...balance]) {
+    assert.deepEqual(table.rows.map((r) => r[0]), ['1. euro', '2. mix'], table.title);
+    for (const r of table.rows) assert.equal(r.length, table.head.length, table.title);
+  }
+  assert.deepEqual(cargo.rows.map((r) => r[0]), ['1. euro', '2. mix', '']);
+  assert.equal(balance[1].rows[0][6], '12000×2400×1450'); // the loaded block, length × width × height
 });

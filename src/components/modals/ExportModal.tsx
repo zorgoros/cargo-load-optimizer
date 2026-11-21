@@ -2,41 +2,27 @@ import { ClipboardList, FileSpreadsheet, FileText, Printer, Settings, X } from '
 import React, { useState } from 'react';
 import { AppTheme } from './SettingsModal';
 import { PrintableSchematics } from '../2d/PrintableSchematics';
-import { CaseRow } from '../panels/CasesPanel';
-import { GapRow } from '../panels/AlignmentAndClearancePanel';
 import { Language, translations } from '../../i18n/translations';
 import { getThemeClasses } from '../../styles/themeClasses';
-import { CargoItemDefinition, PackingResult, VehicleDefinition } from '../../types/cargo';
 import { exportToExcel } from '../../utils/exportExcel';
 import { exportToWord } from '../../utils/exportWord';
+import { comparisonTables, loadingHeightText, ReportOption, ReportTable, rotationText } from '../../utils/reportTables';
 
 interface ExportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  vehicle: VehicleDefinition;
-  cargo: CargoItemDefinition;
-  mix?: { cargo: CargoItemDefinition; count: number }[]; // a mixed load: each type, its count, one package's weight
-  result: PackingResult;
-  compare?: { cargos: CargoItemDefinition[]; results: PackingResult[]; active: number }; // each package alone in this vehicle
-  cases?: { rows: CaseRow[]; active: number }; // whole setups side by side
-  gapRows?: GapRow[]; // every option's gaps, cases then packages
+  options: ReportOption[]; // every loaded vehicle compared; one when there is no comparison
+  snapshots: string[]; // a 3D image per option, filled as they are captured
   lang: Language;
-  snapshot3D?: string;
   theme?: AppTheme;
 }
 
 export const ExportModal: React.FC<ExportModalProps> = ({
   isOpen,
   onClose,
-  vehicle,
-  cargo,
-  mix,
-  result,
-  compare,
-  cases,
-  gapRows = [],
+  options,
+  snapshots,
   lang,
-  snapshot3D,
   theme = 'dark',
 }) => {
   // Configurable export options
@@ -49,7 +35,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [includeSnapshot3D, setIncludeSnapshot3D] = useState<boolean>(true);
   const [includeManifest, setIncludeManifest] = useState<boolean>(true);
 
-  if (!isOpen) return null;
+  if (!isOpen || !options.length) return null;
   const t = translations[lang];
   const tc = getThemeClasses(theme);
   const isRtl = lang === 'fa';
@@ -59,40 +45,32 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   const handleDownloadExcel = () => {
-    exportToExcel(vehicle, cargo, result, lang, mix);
+    exportToExcel(options, lang);
   };
 
   const handleDownloadWord = () => {
-    exportToWord(
-      vehicle,
-      cargo,
-      result,
-      lang,
-      includeSnapshot3D ? snapshot3D : undefined,
-      mix
-    );
+    exportToWord(options, lang, includeSnapshot3D ? snapshots : undefined);
   };
 
-  const vehicleName = (t as any)[vehicle.id] || vehicle.name;
-  const cargoName = (t as any)[cargo.id] || cargo.name;
-
-  // Comparisons print as one table, a row per option, ahead of the detail of the open one (owner, 2026-11-19).
+  // One option prints as cards; several print every section as one table, a row per option (owner, 2026-11-21).
+  const multi = options.length > 1;
+  const { vehicle, cargo, mix, result } = options[0];
+  const name = (x: { id: string; name: string }) => (t as any)[x.id] || x.name;
+  const vehicleName = name(vehicle);
+  const cargoName = name(cargo);
+  const fleetNames = [...new Set(options.map((o) => name(o.vehicle)))].join(isRtl ? '، ' : ', ');
   const num = (v: number, digits = 0) => v.toLocaleString(isRtl ? 'fa-IR' : 'en-US', { maximumFractionDigits: digits });
   const pct = (v: number) => `${num(v, 1)}${isRtl ? '٪' : '%'}`;
-  const ltr = (s: string) => `\u2066${s}\u2069`; // sizes and bogie splits read left to right inside a Persian row
-  const isWagon = vehicle.category === 'wagon';
-  const bogies = (r: PackingResult, wagon: boolean) => (wagon && r.totalBoxesCount ? ltr(`${num(r.balance.frontBogiePercent)}/${num(r.balance.rearBogiePercent)}`) : '—');
-  const figures = (r: PackingResult) => [num(r.totalBoxesCount), num(r.totalWeightKg / 1000, 1), pct(r.volumeUtilizationPercent), pct(r.weightUtilizationPercent)];
-  const sideBySide = (title: string, head: string[], rows: string[][], isActive: (i: number) => boolean) => (
-    <div className="space-y-1.5 text-xs">
+  const tables = multi ? comparisonTables(options, lang, num, (s) => `\u2066${s}\u2069`) : null;
+  const table = ({ title, head, rows }: ReportTable) => (
+    <div key={title} className="space-y-1.5 text-xs break-inside-avoid">
       <h4 className="font-bold text-slate-800">{title}</h4>
       <table className={`w-full ${isRtl ? 'text-right' : 'text-left'} text-[11px] border border-slate-300`}>
         <thead><tr className="bg-slate-100 text-slate-700">{head.map((h) => <th key={h} className="p-1.5 border border-slate-300">{h}</th>)}</tr></thead>
         <tbody>{rows.map((row, i) => (
-          <tr key={i} className={isActive(i) ? 'font-bold' : ''}>{row.map((v, j) => <td key={j} className="p-1.5 border border-slate-300">{v}</td>)}</tr>
+          <tr key={i}>{row.map((v, j) => <td key={j} className="p-1.5 border border-slate-300">{v}</td>)}</tr>
         ))}</tbody>
       </table>
-      <p className="text-[10px] text-slate-500">{t.reportActiveRow}</p>
     </div>
   );
 
@@ -270,7 +248,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
 
         {/* Scrollable Document Container */}
-        <div className={`p-4 sm:p-6 overflow-y-auto ${viewerContainerBg} flex justify-center`}>
+        <div className={`p-4 sm:p-6 overflow-y-auto ${viewerContainerBg} flex items-start justify-center`}>
           {/* Printable White Paper Sheet (Looks like real crisp paper both on screen and print) */}
           <div
             id="print-area"
@@ -291,35 +269,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
               <div className="text-start text-xs text-slate-600 font-mono">
                 <p>{isRtl ? 'تاریخ:' : 'Date:'} {new Date().toLocaleDateString(isRtl ? 'fa-IR' : 'en-US')}</p>
-                <p>{isRtl ? 'ناوگان:' : 'Fleet:'} {vehicleName}</p>
+                <p>{isRtl ? 'ناوگان:' : 'Fleet:'} {fleetNames}</p>
               </div>
             </div>
 
-            {cases && sideBySide(
-              t.casesTitle,
-              [t.caseN, t.colVehicle, t.colLoad, t.colCount, t.colWeightT, t.colVolumePct, t.colWeightPct, t.colBogies],
-              cases.rows.map((c, i) => [`${num(i + 1)}. ${c.name}`, c.vehicle, c.load, ...figures(c.result), bogies(c.result, c.isWagon)]),
-              (i) => i === cases.active
-            )}
-            {compare && sideBySide(
-              t.reportCompareTitle,
-              [t.colPackage, t.colSize, `${t.weightPerPackage} (kg)`, t.colCount, t.colWeightT, t.colVolumePct, t.colWeightPct, ...(isWagon ? [t.colBogies] : [])],
-              compare.results.map((r, i) => {
-                const c = compare.cargos[i];
-                const each = c.weightMode === 'total' && r.totalBoxesCount ? r.totalWeightKg / r.totalBoxesCount : c.weightKg;
-                return [`${num(i + 1)}. ${(t as any)[c.id] || c.name}`, ltr(`${c.length}×${c.width}×${c.height}`), num(each, 1), ...figures(r), ...(isWagon ? [bogies(r, true)] : [])];
-              }),
-              (i) => i === compare.active
-            )}
-            {gapRows.length > 1 && sideBySide(
-              `${t.gapsTitle} (mm)`,
-              [t.colOption, t.front, t.rear, t.left, t.right, t.top],
-              gapRows.map((r) => [r.label, ...(r.gaps ? [r.gaps.front, r.gaps.rear, r.gaps.left, r.gaps.right, r.gaps.top].map((g) => num(g)) : ['—', '—', '—', '—', '—'])]),
-              (i) => gapRows[i].active
-            )}
+            {tables && includeSpecs && tables.specs.map(table)}
+            {tables && includeBalance && tables.balance.map(table)}
 
             {/* 2. Specs Tables */}
-            {includeSpecs && (
+            {!multi && includeSpecs && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   {/* Vehicle Spec */}
@@ -342,15 +300,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         <tr className="border-b border-slate-200">
                           <td className="py-1 text-slate-600">{isRtl ? 'سقف ارتفاع بارگیری:' : 'Loading Height Limit:'}</td>
                           <td className="py-1 font-mono font-bold text-amber-700">
-                            {vehicle.allowOverHeight && vehicle.maxLoadingHeight
-                              ? `${vehicle.maxLoadingHeight} mm (${isRtl ? 'مجوز فراتر از لبه' : 'Over-height Permitted'})`
-                              : `${vehicle.internalHeight} mm (${isRtl ? 'محدود به لبه واگن' : 'Locked to Wall Edge'})`}
+                            {loadingHeightText(vehicle, lang, num, ' mm')}
                           </td>
                         </tr>
                         <tr>
                           <td className="py-1 text-slate-600">{isRtl ? 'حداکثر تناژ مجاز:' : 'Max Payload Capacity:'}</td>
                           <td className="py-1 font-mono font-bold text-slate-900">
-                            {(vehicle.maxPayloadKg / 1000).toFixed(1)} {isRtl ? 'تن' : 'tons'}
+                            {num(vehicle.maxPayloadKg / 1000, 1)} {isRtl ? 'تن' : 'tons'}
                           </td>
                         </tr>
                       </tbody>
@@ -368,7 +324,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           {mix.map((m, i) => (
                             <tr key={i} className="border-b border-slate-200">
                               <td className="py-1 font-bold text-slate-900">{(t as any)[m.cargo.id] || m.cargo.name}</td>
-                              <td className="py-1 font-mono text-slate-900" dir="ltr">{m.count} × {m.cargo.length} × {m.cargo.width} × {m.cargo.height} mm · {m.cargo.weightKg} kg</td>
+                              <td className="py-1 font-mono text-slate-900">{num(m.count)} × <span dir="ltr">{m.cargo.length} × {m.cargo.width} × {m.cargo.height} mm</span> · {num(m.cargo.weightKg, 1)} kg</td>
                             </tr>
                           ))}
                         </tbody>
@@ -389,17 +345,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         <tr className="border-b border-slate-200">
                           <td className="py-1 text-slate-600">{isRtl ? 'وزن هر بسته:' : 'Unit Weight:'}</td>
                           <td className="py-1 font-mono font-bold text-slate-900">
-                            {cargo.weightKg} {isRtl ? 'کیلوگرم' : 'kg'}
+                            {num(cargo.weightKg, 1)} {isRtl ? 'کیلوگرم' : 'kg'}
                           </td>
                         </tr>
                         <tr>
                           <td className="py-1 text-slate-600">{isRtl ? 'قانون چرخش مجاز:' : 'Rotation Rules:'}</td>
                           <td className="py-1 text-slate-900">
-                            {cargo.rotation === 'upright_only'
-                              ? (isRtl ? 'فقط رو به بالا (Upright)' : 'Upright Only')
-                              : cargo.rotation === 'side_tilt_allowed'
-                              ? (isRtl ? 'خوابیده روی پهلو' : 'Side Tilt Allowed')
-                              : (isRtl ? 'آزادی کامل فضایی' : 'Full 3D Freedom')}
+                            {rotationText(cargo, lang)}
                           </td>
                         </tr>
                       </tbody>
@@ -413,31 +365,31 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   <div className="border border-slate-300 p-2.5 rounded-lg bg-slate-50">
                     <span className="text-slate-600 block text-[11px] mb-0.5">{isRtl ? 'تعداد بسته‌های جاگرفته:' : 'Loaded Boxes Count:'}</span>
                     <span className="text-lg font-black font-mono text-sky-700">
-                      {result.totalBoxesCount.toLocaleString(isRtl ? 'fa-IR' : 'en-US')}
+                      {num(result.totalBoxesCount)}
                     </span>
                   </div>
                   <div className="border border-slate-300 p-2.5 rounded-lg bg-slate-50">
                     <span className="text-slate-600 block text-[11px] mb-0.5">{isRtl ? 'وزن کل بارگیری‌شده:' : 'Total Cargo Weight:'}</span>
                     <span className="text-base font-bold font-mono text-slate-900">
-                      {(result.totalWeightKg / 1000).toFixed(2)} {isRtl ? 'تن' : 't'}
+                      {num(result.totalWeightKg / 1000, 2)} {isRtl ? 'تن' : 't'}
                     </span>
                     <span className="text-[10px] text-slate-500 block">
-                      ({result.weightUtilizationPercent}% {isRtl ? 'سقف وزن' : 'Payload'})
+                      ({pct(result.weightUtilizationPercent)} {isRtl ? 'سقف وزن' : 'Payload'})
                     </span>
                   </div>
                   <div className="border border-slate-300 p-2.5 rounded-lg bg-slate-50">
                     <span className="text-slate-600 block text-[11px] mb-0.5">{isRtl ? 'حجم کل بارگیری‌شده:' : 'Total Cargo Volume:'}</span>
                     <span className="text-base font-bold font-mono text-slate-900">
-                      {result.totalVolumeM3} m³
+                      {num(result.totalVolumeM3, 2)} m³
                     </span>
                     <span className="text-[10px] text-slate-500 block">
-                      ({result.volumeUtilizationPercent}% {isRtl ? 'حجم بارگیر' : 'Volume'})
+                      ({pct(result.volumeUtilizationPercent)} {isRtl ? 'حجم بارگیر' : 'Volume'})
                     </span>
                   </div>
                   <div className="border border-slate-300 p-2.5 rounded-lg bg-slate-50">
                     <span className="text-slate-600 block text-[11px] mb-0.5">{isRtl ? 'فضای خالی باقیمانده:' : 'Remaining Void Volume:'}</span>
                     <span className="text-base font-bold font-mono text-rose-700">
-                      {result.remainingVolumeM3} m³
+                      {num(result.remainingVolumeM3, 2)} m³
                     </span>
                     <span className="text-[10px] text-slate-500 block">
                       ({isRtl ? 'جهت مهاربندی/Dunnage' : 'Void / Dunnage'})
@@ -448,7 +400,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             )}
 
             {/* 3. Axle Balance & CG Table */}
-            {includeBalance && (
+            {!multi && includeBalance && (
               <div className="border border-slate-300 rounded-lg p-3 bg-slate-50 text-xs space-y-2">
                 <h4 className="font-bold text-sky-800 border-b border-slate-300 pb-1 flex items-center gap-1.5">
                   <span>{isRtl ? 'توازن بار محوری بوژی‌ها و مرکز ثقل (استاندارد ریلی UIC 502)' : 'Axle Load Distribution & Center of Gravity (UIC 502 Standard)'}</span>
@@ -456,18 +408,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <div className="grid grid-cols-2 gap-4 text-slate-800">
                   <div>
                     <p className="py-0.5">
-                      <strong>{isRtl ? 'بار بوژی جلو:' : 'Front Bogie Load:'}</strong> {(result.balance.frontBogieLoadKg / 1000).toFixed(2)} {isRtl ? 'تن' : 't'} ({result.balance.frontBogiePercent}%)
+                      <strong>{isRtl ? 'بار بوژی جلو:' : 'Front Bogie Load:'}</strong> {num(result.balance.frontBogieLoadKg / 1000, 2)} {isRtl ? 'تن' : 't'} ({pct(result.balance.frontBogiePercent)})
                     </p>
                     <p className="py-0.5">
-                      <strong>{isRtl ? 'بار بوژی عقب:' : 'Rear Bogie Load:'}</strong> {(result.balance.rearBogieLoadKg / 1000).toFixed(2)} {isRtl ? 'تن' : 't'} ({result.balance.rearBogiePercent}%)
+                      <strong>{isRtl ? 'بار بوژی عقب:' : 'Rear Bogie Load:'}</strong> {num(result.balance.rearBogieLoadKg / 1000, 2)} {isRtl ? 'تن' : 't'} ({pct(result.balance.rearBogiePercent)})
                     </p>
                   </div>
                   <div>
                     <p className="py-0.5">
-                      <strong>{isRtl ? 'انحراف طولی از مرکز:' : 'Longitudinal CG Offset:'}</strong> {result.balance.cgLongitudinalOffsetMm} mm
+                      <strong>{isRtl ? 'انحراف طولی از مرکز:' : 'Longitudinal CG Offset:'}</strong> {num(result.balance.cgLongitudinalOffsetMm)} mm
                     </p>
                     <p className="py-0.5">
-                      <strong>{isRtl ? 'انحراف عرضی از مرکز:' : 'Lateral CG Offset:'}</strong> {result.balance.cgLateralOffsetMm} mm
+                      <strong>{isRtl ? 'انحراف عرضی از مرکز:' : 'Lateral CG Offset:'}</strong> {num(result.balance.cgLateralOffsetMm)} mm
                     </p>
                   </div>
                 </div>
@@ -478,7 +430,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       {([[t.front, result.gaps.front, result.gaps.loadWidth, result.gaps.loadHeight], [t.rear, result.gaps.rear, result.gaps.loadWidth, result.gaps.loadHeight],
                         [t.left, result.gaps.left, result.gaps.loadLength, result.gaps.loadHeight], [t.right, result.gaps.right, result.gaps.loadLength, result.gaps.loadHeight],
                         [t.top, result.gaps.top, result.gaps.loadLength, result.gaps.loadWidth]] as const).map(([side, gap, a, b]) => (
-                        <p key={side}><strong>{side}</strong><br />{gap} mm<br /><span dir="ltr">{a} × {b}</span></p>
+                        <p key={side}><strong>{side}</strong><br />{num(gap)} mm<br /><span dir="ltr">{a} × {b}</span></p>
                       ))}
                     </div>
                   </div>
@@ -486,45 +438,52 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
             )}
 
-            {/* 4. 2D Schematic Views (Top, Side, Front) - Optional */}
-            {includeSchematics && (
+            {/* 4. 2D Schematic Views (Top, Side, Front) - Optional, one set per option */}
+            {includeSchematics && options.map((o, i) => (
               <PrintableSchematics
-                vehicle={vehicle}
-                result={result}
+                key={i}
+                vehicle={o.vehicle}
+                result={o.result}
                 showTop={showTop}
                 showSide={showSide}
                 showFront={showFront}
                 lang={lang}
+                title={multi ? o.label : undefined}
               />
-            )}
+            ))}
 
-            {/* 5. 3D Perspective Snapshot (Moved Down, Right Before Manifest Table, Optional) */}
-            {includeSnapshot3D && snapshot3D && (
+            {/* 5. 3D Perspective Snapshots (Right Before Manifest Table, Optional), one per option */}
+            {includeSnapshot3D && snapshots.some(Boolean) && (
               <div className="space-y-2 pt-2 border-t border-slate-300">
                 <h4 className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
                   <span>{isRtl ? 'نمای پرسپکتیو سه‌بعدی چیدمان و فضای خالی واگن:' : '3D Perspective Cargo Layout & Dunnage Voids:'}</span>
                 </h4>
-                <div className="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 flex items-center justify-center">
-                  <img
-                    src={snapshot3D}
-                    alt="3D Perspective Cargo Layout"
-                    className="max-h-[300px] w-auto object-contain rounded border border-slate-200"
-                  />
+                <div className={multi ? 'grid grid-cols-2 gap-2' : ''}>
+                  {options.map((o, i) => snapshots[i] && (
+                    <figure key={i} className="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 flex flex-col items-center justify-center gap-1 break-inside-avoid">
+                      <img
+                        src={snapshots[i]}
+                        alt={o.label}
+                        className="max-h-[300px] w-auto max-w-full object-contain rounded border border-slate-200"
+                      />
+                      {multi && <figcaption className="text-[11px] font-bold text-slate-800">{o.label}</figcaption>}
+                    </figure>
+                  ))}
                 </div>
               </div>
             )}
 
-            {/* 6. Itemized Manifest Table - Optional */}
-            {includeManifest && (
-              <div className="space-y-2 pt-2 border-t border-slate-300 text-xs">
+            {/* 6. Itemized Manifest Table - Optional, one per option */}
+            {includeManifest && options.map((o, i) => (
+              <div key={i} className="space-y-2 pt-2 border-t border-slate-300 text-xs">
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
-                    <span>{t.manifestTableTitle} {isRtl ? '(موقعیت دقیق فضایی کالاها)' : '(3D Coordinates)'}</span>
+                    <span>{t.manifestTableTitle} {isRtl ? '(موقعیت دقیق فضایی کالاها)' : '(3D Coordinates)'}{multi ? ` — ${o.label}` : ''}</span>
                   </h4>
                   <span className="text-[11px] text-slate-500">
                     {isRtl
-                      ? `نمایش ردیف‌های اول (کل ${result.totalBoxesCount} بسته در اکسل)`
-                      : `First rows preview (All ${result.totalBoxesCount} boxes in Excel)`}
+                      ? `نمایش ردیف‌های اول (کل ${num(o.result.totalBoxesCount)} بسته در اکسل)`
+                      : `First rows preview (All ${o.result.totalBoxesCount} boxes in Excel)`}
                   </span>
                 </div>
 
@@ -543,10 +502,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {result.placedBoxes.slice(0, 15).map((b, idx) => (
+                      {o.result.placedBoxes.slice(0, 15).map((b, idx) => (
                         <tr key={b.id} className="border-b border-slate-200">
                           <td className="p-1 text-center text-slate-500 border border-slate-300">{idx + 1}</td>
-                          <td className="p-1 font-medium text-slate-800 border border-slate-300">{cargoName}</td>
+                          <td className="p-1 font-medium text-slate-800 border border-slate-300">{(t as any)[b.cargoDefId] || b.name}</td>
                           <td className="p-1 text-center text-sky-700 font-bold border border-slate-300">{b.layerIndex}</td>
                           <td className="p-1 text-center font-mono border border-slate-300">{b.x}</td>
                           <td className="p-1 text-center font-mono border border-slate-300">{b.y}</td>
@@ -554,14 +513,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           <td className="p-1 text-center font-mono text-slate-600 border border-slate-300">
                             <span dir="ltr">{b.dimX}×{b.dimZ}×{b.dimY}</span>
                           </td>
-                          <td className="p-1 text-center font-mono text-slate-800 border border-slate-300">{b.weightKg} kg</td>
+                          <td className="p-1 text-center font-mono text-slate-800 border border-slate-300">{num(b.weightKg, 1)} kg</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               </div>
-            )}
+            ))}
           </div>
         </div>
 

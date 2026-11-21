@@ -1,16 +1,45 @@
 import { Language, translations } from '../i18n/translations';
-import { CargoItemDefinition, PackingResult, VehicleDefinition } from '../types/cargo';
+import { PackingResult } from '../types/cargo';
+import { comparisonTables, ReportOption, ReportTable } from './reportTables';
 
-export function exportToWord(
-  vehicle: VehicleDefinition,
-  cargo: CargoItemDefinition,
-  result: PackingResult,
-  lang: Language,
-  snapshot3D?: string,
-  mix?: { cargo: CargoItemDefinition; count: number }[]
-) {
+// One option: the parameter / value layout. Several: the print's tables, a row per option, then each option's 3D image and manifest.
+export function exportToWord(options: ReportOption[], lang: Language, snapshots?: string[]) {
   const t = translations[lang];
   const isRtl = lang === 'fa';
+  const { vehicle, cargo, result, mix } = options[0];
+  const snapshot3D = snapshots?.[0];
+  const esc = (v: string | number) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const ltr = (s: string) => `\u202A${s}\u202C`; // Word reads a size left to right inside a Persian row
+  const num = (v: number, digits = 0) => v.toLocaleString(isRtl ? 'fa-IR' : 'en-US', { maximumFractionDigits: digits });
+  const tableHtml = ({ title, head, rows }: ReportTable) =>
+    `<h2>${esc(title)}</h2><table><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
+  const manifestHtml = (r: PackingResult) => `
+      <table>
+        <thead>
+          <tr>
+            <th>${t.boxNumber}</th>
+            <th>${t.boxName}</th>
+            <th>${t.layer}</th>
+            <th>${isRtl ? 'موقعیت فضایی (X, Y, Z)' : 'Coordinates (X, Y, Z)'}</th>
+            <th>${isRtl ? 'ابعاد چیدمان' : 'Dimensions'}</th>
+            <th>${t.weight}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${r.placedBoxes.slice(0, 100).map((b, idx) => `
+            <tr>
+              <td>${idx + 1}</td>
+              <td>${esc((t as any)[b.cargoDefId] || b.name)}</td>
+              <td>${b.layerIndex}</td>
+              <td>${ltr(`(${b.x}, ${b.y}, ${b.z})`)}</td>
+              <td>${ltr(`${b.dimX} × ${b.dimZ} × ${b.dimY}`)}</td>
+              <td>${b.weightKg} ${t.kg}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      ${r.placedBoxes.length > 100 ? `<p><em>${isRtl ? `* و ${r.placedBoxes.length - 100} بسته دیگر در فایل اکسل مانیفست ضمیمه شده است.` : `* ${r.placedBoxes.length - 100} more packages are in the Excel manifest.`}</em></p>` : ''}`;
+  const tables = options.length > 1 ? comparisonTables(options, lang, num, ltr) : null;
   const dir = isRtl ? 'rtl' : 'ltr';
   const textAlign = isRtl ? 'right' : 'left';
   const fontFamily = isRtl ? 'Tahoma, Vazirmatn, Arial, sans-serif' : 'Calibri, Arial, sans-serif';
@@ -64,9 +93,14 @@ export function exportToWord(
       <h1>${t.appTitle}</h1>
       <div class="meta-box">
         <strong>${isRtl ? 'تاریخ صدور گزارش:' : 'Issue Date:'}</strong> ${new Date().toLocaleDateString(isRtl ? 'fa-IR' : 'en-US')}<br>
-        <strong>${isRtl ? 'شناسه ناوگان:' : 'Vehicle ID:'}</strong> ${vehicle.id} | <strong>${vehicle.name}</strong>
+        <strong>${isRtl ? 'شناسه ناوگان:' : 'Vehicle ID:'}</strong> ${tables ? esc([...new Set(options.map((o) => (t as any)[o.vehicle.id] || o.vehicle.name))].join(isRtl ? '، ' : ', ')) : `${vehicle.id} | <strong>${esc(vehicle.name)}</strong>`}
       </div>
 
+      ${tables ? [...tables.specs, ...tables.balance].map(tableHtml).join('') + options.map((o, i) => `
+      <h2>${esc(o.label)}</h2>
+      ${snapshots?.[i] ? `<div style="text-align: center; margin: 12pt 0;"><img src="${snapshots[i]}" style="width: 100%; max-width: 620px; border: 1pt solid #cbd5e1; border-radius: 6pt;" /></div>` : ''}
+      <h2>${t.manifestTableTitle}</h2>
+      ${manifestHtml(o.result)}`).join('') : `
       ${
         snapshot3D
           ? `
@@ -90,7 +124,7 @@ export function exportToWord(
         </tr>
         <tr>
           <td>${isRtl ? 'ابعاد مفید داخلی (متر)' : 'Internal Dimensions (m)'}</td>
-          <td>${(vehicle.internalLength / 1000).toFixed(2)} × ${(vehicle.internalWidth / 1000).toFixed(2)} × ${(vehicle.internalHeight / 1000).toFixed(2)}</td>
+          <td>${ltr(`${(vehicle.internalLength / 1000).toFixed(2)} × ${(vehicle.internalWidth / 1000).toFixed(2)} × ${(vehicle.internalHeight / 1000).toFixed(2)}`)}</td>
         </tr>
         <tr>
           <td>${isRtl ? 'سقف مجاز ارتفاع بارگیری' : 'Max Allowable Loading Height'}</td>
@@ -107,7 +141,7 @@ export function exportToWord(
         </tr>
         <tr>
           <td>${isRtl ? 'ابعاد هر بسته (میلی‌متر)' : 'Package Dimensions (mm)'}</td>
-          <td>${cargo.length} × ${cargo.width} × ${cargo.height}</td>
+          <td>${ltr(`${cargo.length} × ${cargo.width} × ${cargo.height}`)}</td>
         </tr>
         <tr>
           <td>${isRtl ? 'وزن هر واحد بسته' : 'Unit Weight'}</td>
@@ -172,31 +206,8 @@ ${result.gaps ? `
       </table>` : ''}
 
       <h2>${t.manifestTableTitle}</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>${t.boxNumber}</th>
-            <th>${t.boxName}</th>
-            <th>${t.layer}</th>
-            <th>${isRtl ? 'موقعیت فضایی (X, Y, Z)' : 'Coordinates (X, Y, Z)'}</th>
-            <th>${isRtl ? 'ابعاد چیدمان' : 'Dimensions'}</th>
-            <th>${t.weight}</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${result.placedBoxes.slice(0, 100).map((b, idx) => `
-            <tr>
-              <td>${idx + 1}</td>
-              <td>${b.name}</td>
-              <td>${b.layerIndex}</td>
-              <td>(${b.x}, ${b.y}, ${b.z})</td>
-              <td>${b.dimX} × ${b.dimZ} × ${b.dimY}</td>
-              <td>${b.weightKg} ${t.kg}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-      ${result.placedBoxes.length > 100 ? `<p><em>* و ${result.placedBoxes.length - 100} بسته دیگر در فایل اکسل مانیفست ضمیمه شده است.</em></p>` : ''}
+      ${manifestHtml(result)}
+      `}
     </body>
     </html>
   `;

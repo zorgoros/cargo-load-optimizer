@@ -3,10 +3,9 @@ import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
 import { getThemeClasses } from '../../styles/themeClasses';
-import { AlignmentStrategy, LoadGaps, WallClearance } from '../../types/cargo';
+import { AlignmentStrategy, LoadGaps, LoadOption, WallClearance } from '../../types/cargo';
 
 // One row per option under comparison (each case, each package alone), so the gaps sit side by side (owner, 2026-11-21).
-export interface GapRow { label: string; gaps: LoadGaps | null; active: boolean; open?: () => void }
 
 interface AlignmentAndClearancePanelProps {
   clearance: WallClearance;
@@ -15,7 +14,7 @@ interface AlignmentAndClearancePanelProps {
   onChangeAlignment: (updated: AlignmentStrategy) => void;
   onAutoBalance: () => void;
   gaps: LoadGaps | null;
-  compareGaps?: GapRow[];
+  options?: LoadOption[]; // every loaded vehicle compared: its gaps side by side, a click opens it
   theme?: AppTheme;
   lang?: Language;
 }
@@ -27,7 +26,7 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
   onChangeAlignment,
   onAutoBalance,
   gaps,
-  compareGaps = [],
+  options = [],
   theme = 'dark',
   lang = 'fa',
 }) => {
@@ -159,21 +158,24 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
       {/* The empty space each alignment leaves on each side, and the load face a filler would sit against */}
       <div className={`pt-2 border-t ${tc.divider} space-y-1.5`}>
         <label className={`block text-[11px] font-semibold ${tc.textPrimary}`}>{t.gapsTitle}</label>
-        {compareGaps.length > 1 && (
+        {options.length > 1 && (
           <div className="overflow-x-auto">
             <table className="w-full text-[11px] text-center">
               <thead><tr className={`border-b ${tc.divider}`}>
-                {[t.colOption, t.front, t.rear, t.left, t.right, t.top].map((h, i) => <th key={i} className={`p-1.5 font-semibold ${i ? '' : 'text-start'} ${tc.textSecondary}`}>{h}</th>)}
+                {[t.colOption, t.front, t.rear, t.left, t.right, t.top, t.colLoadSize].map((h, i) => <th key={i} className={`p-1.5 font-semibold ${i ? '' : 'text-start'} ${tc.textSecondary}`}>{h}</th>)}
               </tr></thead>
               <tbody>
-                {compareGaps.map((r, i) => (
+                {options.map((r, i) => (
                   <tr key={i} onClick={r.open} className={`border-b ${tc.divider} cursor-pointer ${r.active ? 'bg-sky-500/10 font-bold' : 'hover:bg-sky-500/5'}`}>
                     <td className={`p-1.5 text-start ${tc.textPrimary}`}>{r.label}</td>
-                    {r.gaps
-                      ? [r.gaps.front, r.gaps.rear, r.gaps.left, r.gaps.right, r.gaps.top].map((g, j) => (
-                          <td key={j} className={`p-1.5 font-mono ${g > 0 ? 'text-amber-500' : tc.textPrimary}`}>{g.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}</td>
-                        ))
-                      : <td colSpan={5} className={`p-1.5 ${tc.textSecondary}`}>—</td>}
+                    {r.result.gaps
+                      ? <>
+                          {[r.result.gaps.front, r.result.gaps.rear, r.result.gaps.left, r.result.gaps.right, r.result.gaps.top].map((g, j) => (
+                            <td key={j} className={`p-1.5 font-mono ${g > 0 ? 'text-amber-500' : tc.textPrimary}`}>{g.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}</td>
+                          ))}
+                          <td className={`p-1.5 font-mono ${tc.textSecondary}`} dir="ltr">{r.result.gaps.loadLength}×{r.result.gaps.loadWidth}×{r.result.gaps.loadHeight}</td>
+                        </>
+                      : <td colSpan={6} className={`p-1.5 ${tc.textSecondary}`}>—</td>}
                   </tr>
                 ))}
               </tbody>

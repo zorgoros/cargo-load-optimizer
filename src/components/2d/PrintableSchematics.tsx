@@ -9,6 +9,7 @@ interface PrintableSchematicsProps {
   showSide: boolean;
   showFront: boolean;
   lang: Language;
+  title?: string; // the option these plans belong to, when several are compared
 }
 
 export const PrintableSchematics: React.FC<PrintableSchematicsProps> = ({
@@ -18,6 +19,7 @@ export const PrintableSchematics: React.FC<PrintableSchematicsProps> = ({
   showSide,
   showFront,
   lang,
+  title,
 }) => {
   const t = translations[lang];
   const { placedBoxes, balance, voidSpaces } = result;
@@ -32,7 +34,7 @@ export const PrintableSchematics: React.FC<PrintableSchematicsProps> = ({
   return (
     <div className="space-y-4 printable-schematics">
       <h4 className="font-bold text-slate-800 text-xs border-b border-slate-300 pb-1 flex items-center gap-1.5">
-        <span>{t.schemTitle}</span>
+        <span>{t.schemTitle}{title ? ` — ${title}` : ''}</span>
       </h4>
 
       <div className="grid grid-cols-1 gap-4">

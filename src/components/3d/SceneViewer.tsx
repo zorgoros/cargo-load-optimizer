@@ -20,6 +20,8 @@ interface SceneViewerProps {
   lang?: Language;
   onCenterLoad?: () => void;
   onRegisterCapture?: (fn: () => string) => void;
+  /** A small view in the side-by-side grid: no overlays, a shorter frame */
+  compact?: boolean;
 }
 
 // Frees GPU memory of everything in a group before it is rebuilt (group.clear() alone leaks geometries and materials).
@@ -54,6 +56,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
   lang = 'fa',
   onCenterLoad,
   onRegisterCapture,
+  compact = false,
 }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -68,6 +71,8 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
   const cargoGroupRef = useRef<THREE.Group>(new THREE.Group());
   const voidGroupRef = useRef<THREE.Group>(new THREE.Group());
   const clearanceGroupRef = useRef<THREE.Group>(new THREE.Group());
+  // Draw only when something changed: several views side by side must not keep a laptop's GPU busy.
+  const dirty = useRef(true);
 
   const SCALE = 0.001; // 1 unit = 1000 mm (1 meter)
   const t = translations[lang];
@@ -114,6 +119,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     controls.minDistance = 3;
     controls.maxDistance = 60;
     controlsRef.current = controls;
+    controls.addEventListener('change', () => { dirty.current = true; });
 
     // Lighting Setup
     const hemiLight = new THREE.HemisphereLight(
@@ -194,6 +200,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
       cameraRef.current.aspect = w / h;
       cameraRef.current.updateProjectionMatrix();
       rendererRef.current.setSize(w, h);
+      dirty.current = true;
     };
 
     const resizeObserver = new ResizeObserver(handleResize);
@@ -203,7 +210,10 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
       controls.update();
-      renderer.render(scene, camera);
+      if (dirty.current) {
+        dirty.current = false;
+        renderer.render(scene, camera);
+      }
     };
     animate();
 
@@ -211,6 +221,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
       resizeObserver.disconnect();
       cancelAnimationFrame(animationFrameId);
       renderer.dispose();
+      renderer.forceContextLoss(); // browsers cap live WebGL contexts; the grid opens and closes several
       controls.dispose();
     };
   }, []);
@@ -233,6 +244,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
       gridRef.current = next;
       scene.add(next);
     }
+    dirty.current = true;
   }, [theme]);
 
   // Camera presets
@@ -275,6 +287,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     camera.position.copy(target).addScaledVector(dir, dist);
     controls.maxDistance = Math.max(60, dist * 2.5);
     controls.update();
+    dirty.current = true;
   }, [viewAngle, viewNonce, vehicle]);
 
   // Build Detailed 3D Vehicle (Wagon or Container with Industrial Realism)
@@ -546,13 +559,14 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     doorFrameLine.rotation.y = Math.PI / 2;
     doorFrameLine.position.set(-vL / 2, wallH / 2, 0);
     group.add(doorFrameLine);
-
+    dirty.current = true;
   }, [vehicle, showRails, wallStyle]);
 
   // Render Wall Clearance Boundary
   useEffect(() => {
     const group = clearanceGroupRef.current;
     clearGroup(group);
+    dirty.current = true;
 
     if (!clearance?.enabled) return;
 
@@ -595,6 +609,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
   useEffect(() => {
     const group = cargoGroupRef.current;
     clearGroup(group);
+    dirty.current = true;
 
     const vL = vehicle.internalLength * SCALE;
     const vW = vehicle.internalWidth * SCALE;
@@ -658,6 +673,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
   useEffect(() => {
     const group = voidGroupRef.current;
     clearGroup(group);
+    dirty.current = true;
 
     if (!showVoidSpaces) return;
 
@@ -699,7 +715,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
 
   return (
     <div
-      className={`relative w-full h-[50vh] min-h-[380px] max-h-[560px] rounded-2xl overflow-hidden shadow-2xl border transition-colors flex flex-col ${
+      className={`relative w-full ${compact ? 'h-[240px] sm:h-[280px]' : 'h-[50vh] min-h-[380px] max-h-[560px]'} rounded-2xl overflow-hidden shadow-2xl border transition-colors flex flex-col ${
         theme === 'light'
           ? 'bg-slate-200 border-slate-300'
           : theme === 'contrast'
@@ -709,6 +725,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
     >
       <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing flex-1" />
 
+      {!compact && (<>
       {/* Floating Toolbar on Top Right */}
       <div
         className={`absolute top-3 right-3 flex items-center gap-1.5 backdrop-blur-md rounded-xl p-1 shadow-xl text-xs select-none z-10 border ${
@@ -807,6 +824,7 @@ export const SceneViewer: React.FC<SceneViewerProps> = ({
           </div>
         )}
       </div>
+      </>)}
     </div>
   );
 };

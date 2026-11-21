@@ -159,3 +159,16 @@ export interface PackingResult {
     top: number;
   };
 }
+
+// One loaded vehicle in a comparison: a case, or one package of a case packed alone. The 3D views, step 3's gaps,
+// the print, Word and Excel all read the same list, so they cannot disagree (owner, 2026-11-21).
+export interface LoadOption {
+  label: string; // numbered: "1. name"
+  vehicle: VehicleDefinition;
+  cargo: CargoItemDefinition; // one package's weight resolved (total-weight mode spreads the total)
+  mix?: { cargo: CargoItemDefinition; count: number }[]; // a mixed load: each type, its count, one package's weight
+  result: PackingResult;
+  clearance: WallClearance;
+  active: boolean; // the one the steps edit
+  open: () => void;
+}

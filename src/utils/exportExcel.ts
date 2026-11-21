@@ -1,19 +1,21 @@
 import * as XLSX from 'xlsx';
 import { Language, translations } from '../i18n/translations';
-import { CargoItemDefinition, PackingResult, VehicleDefinition } from '../types/cargo';
+import { comparisonTables, ReportOption } from './reportTables';
 
-export function exportToExcel(
-  vehicle: VehicleDefinition,
-  cargo: CargoItemDefinition,
-  result: PackingResult,
-  lang: Language,
-  mix?: { cargo: CargoItemDefinition; count: number }[]
-) {
+// One option: a parameter / value summary. Several: the report's tables, a row per option, and one manifest with an option column.
+export function exportToExcel(options: ReportOption[], lang: Language) {
   const t = translations[lang];
   const wb = XLSX.utils.book_new();
+  const { vehicle, cargo, result, mix } = options[0];
+  const multi = options.length > 1;
+  const round = (v: number, d = 0) => Math.round(v * 10 ** d) / 10 ** d; // Excel keeps numbers as numbers
+  const tables = multi ? comparisonTables(options, lang, round) : null;
 
   // 1. Summary Sheet
-  const summaryData = [
+  const summaryData = tables ? [
+    [t.appTitle],
+    ...[...tables.specs, ...tables.balance].flatMap(({ title, head, rows }) => [[], [title], head, ...rows]),
+  ] : [
     [t.appTitle],
     [],
     [lang === 'fa' ? 'اطلاعات ناوگان و کالا' : 'Fleet & Cargo Specifications', ''],
@@ -69,7 +71,8 @@ export function exportToExcel(
     lang === 'fa' ? 'جهت‌گیری' : 'Orientation',
   ];
 
-  const boxesData = result.placedBoxes.map((b, idx) => [
+  const boxesData = options.flatMap((o) => o.result.placedBoxes.map((b, idx) => [
+    ...(multi ? [o.label] : []),
     idx + 1,
     b.name,
     b.layerIndex,
@@ -81,9 +84,9 @@ export function exportToExcel(
     b.dimZ,
     b.weightKg,
     b.orientationName,
-  ]);
+  ]));
 
-  const wsBoxes = XLSX.utils.aoa_to_sheet([headers, ...boxesData]);
+  const wsBoxes = XLSX.utils.aoa_to_sheet([[...(multi ? [t.colOption] : []), ...headers], ...boxesData]);
   XLSX.utils.book_append_sheet(wb, wsBoxes, lang === 'fa' ? 'اقلام بارگیری‌شده' : 'Itemized Manifest');
 
   // Generate and trigger download

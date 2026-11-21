@@ -8,6 +8,7 @@ import { BalanceMetrics, VehicleDefinition } from '../../types/cargo';
 interface BalanceGaugePanelProps {
   balance: BalanceMetrics;
   vehicle: VehicleDefinition;
+  optionLabel?: string; // which compared option this balance belongs to
   onAutoBalance?: () => void;
   theme?: AppTheme;
   lang?: Language;
@@ -16,6 +17,7 @@ interface BalanceGaugePanelProps {
 export const BalanceGaugePanel: React.FC<BalanceGaugePanelProps> = ({
   balance,
   vehicle,
+  optionLabel,
   onAutoBalance,
   theme = 'dark',
   lang = 'fa',
@@ -73,7 +75,7 @@ export const BalanceGaugePanel: React.FC<BalanceGaugePanelProps> = ({
       <div className={`flex items-center justify-between border-b ${tc.divider} pb-2.5`}>
         <h3 className={`font-bold text-xs flex items-center gap-1.5 ${tc.textPrimary}`}>
           <Scale className="w-4 h-4 shrink-0" />
-          <span>{t.axleBalanceTitle}</span>
+          <span>{t.axleBalanceTitle}{optionLabel ? ` — ${optionLabel}` : ''}</span>
         </h3>
         <div className="flex items-center gap-2">
           <span
