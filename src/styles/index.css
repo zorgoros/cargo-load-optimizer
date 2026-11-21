@@ -7,6 +7,16 @@
   .font-mono { font-variant-numeric: tabular-nums; }
 }
 
+/* Text size (owner, 2026-11-19: the small text was too small and thin to read without strain). Every small size the
+   panels use scales with --ui-text, which Settings sets (1, 1.2, 1.4; 1.2 by default); Vazirmatn reads heavier at 450. */
+:root { --ui-text: 1.2; }
+body { font-weight: 450; }
+.text-\[9px\] { font-size: calc(9px * var(--ui-text)); }
+.text-\[10px\] { font-size: calc(10px * var(--ui-text)); }
+.text-\[11px\] { font-size: calc(11px * var(--ui-text)); }
+.text-xs { font-size: calc(0.75rem * var(--ui-text)); line-height: calc(1.05rem * var(--ui-text)); }
+.text-sm { font-size: calc(0.875rem * var(--ui-text)); line-height: calc(1.3rem * var(--ui-text)); }
+
 /* Custom sleek scrollbar */
 ::-webkit-scrollbar {
   width: 5px;
@@ -44,22 +54,31 @@
     print-color-adjust: exact !important;
   }
 
-  /* Hide the rest of the application */
-  body * {
-    visibility: hidden;
+  /* The report sits in a fixed, scrolling modal: printed as is, the browser clips it to one screen and repeats
+     that screen on every page. Unwrap every ancestor of #print-area and take everything else out of the layout. */
+  body *:not(:has(#print-area)):not(#print-area):not(#print-area *) {
+    display: none !important;
   }
 
-  /* Show only the print area */
-  #print-area,
-  #print-area * {
-    visibility: visible !important;
+  *:has(#print-area) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+    backdrop-filter: none !important;
+    background: #ffffff !important;
   }
 
   #print-area {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
+    position: static !important;
     width: 100% !important;
+    max-width: none !important;
     background: #ffffff !important;
     background-color: #ffffff !important;
     color: #0f172a !important;

@@ -5,6 +5,7 @@ import { getThemeClasses } from '../../styles/themeClasses';
 
 export type AppTheme = 'dark' | 'light' | 'contrast';
 export type GraphicsQuality = 'high' | 'medium' | 'low';
+export const TEXT_SCALES = [1, 1.2, 1.4] as const;
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -15,6 +16,8 @@ interface SettingsModalProps {
   onChangeTheme: (t: AppTheme) => void;
   graphics: GraphicsQuality;
   onChangeGraphics: (g: GraphicsQuality) => void;
+  textScale: number;
+  onChangeTextScale: (s: number) => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -26,6 +29,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeTheme,
   graphics,
   onChangeGraphics,
+  textScale,
+  onChangeTextScale,
 }) => {
   if (!isOpen) return null;
   const t = translations[lang];
@@ -147,6 +152,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               >
                 <Contrast className="inline w-3.5 h-3.5 me-1 -mt-0.5" />{t.contrastTheme}
               </button>
+            </div>
+          </div>
+
+          {/* Text size */}
+          <div className={`space-y-2 pt-2 border-t ${tc.divider}`}>
+            <label className="font-bold text-emerald-500 block">{t.textSize}</label>
+            <div className="grid grid-cols-3 gap-2">
+              {TEXT_SCALES.map((s, i) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => onChangeTextScale(s)}
+                  aria-pressed={textScale === s}
+                  className={`p-2 rounded-lg border font-bold ${textScale === s ? 'bg-sky-600/20 border-sky-500 text-sky-500' : tc.innerBox}`}
+                  style={{ fontSize: `${12 * s}px` }}
+                >
+                  {[t.textNormal, t.textLarge, t.textLarger][i]}
+                </button>
+              ))}
             </div>
           </div>
 

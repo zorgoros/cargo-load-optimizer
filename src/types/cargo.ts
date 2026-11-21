@@ -38,8 +38,11 @@ export interface CargoItemDefinition {
   length: number;
   width: number;
   height: number;
-  // Weight in kilograms (kg)
+  // Weight in kilograms (kg): of one package, or ignored when weightMode is 'total'
   weightKg: number;
+  // 'total': the user gives the whole cargo's weight; each package carries totalWeightKg / the count that fits
+  weightMode?: 'per_package' | 'total';
+  totalWeightKg?: number;
   // Rotation allowance
   rotation: RotationAllowance;
   // Max stacking layers (optional, 0 or undefined means unlimited by height)
@@ -97,6 +100,20 @@ export interface VoidSpace {
   volumeM3: number;
 }
 
+// The empty space between the load and each wall after alignment (mm), for bracing and dunnage, and the load's own size:
+// a front or rear gap is braced against the load's width × height, a side gap against its length × height, the top against
+// its length × width. Top is measured to the loading limit the packer used (the wall, or the loading gauge when allowed).
+export interface LoadGaps {
+  front: number;
+  rear: number;
+  left: number;
+  right: number;
+  top: number;
+  loadLength: number;
+  loadWidth: number;
+  loadHeight: number;
+}
+
 export interface BalanceMetrics {
   totalCargoWeightKg: number;
   // Center of Gravity relative to vehicle internal center (-100% to +100%)
@@ -127,9 +144,12 @@ export interface PackingResult {
   weightUtilizationPercent: number;
   remainingWeightKg: number;
   remainingVolumeM3: number;
-  stopReason: 'volume_full' | 'weight_limit_reached' | 'quantity_fulfilled' | 'dimension_exceeded';
+  stopReason: 'volume_full' | 'weight_limit_reached' | 'quantity_fulfilled' | 'dimension_exceeded' | 'over_payload';
   balance: BalanceMetrics;
   voidSpaces: VoidSpace[];
+  gaps: LoadGaps | null; // null when nothing is loaded
+  // Mixed loading only: what each package type got, in list order
+  perCargo?: { name: string; color: string; requested: number; count: number; weightKg: number }[];
   maxLayers: number;
   effectiveClearance: {
     front: number;

@@ -6,7 +6,8 @@ export function exportToExcel(
   vehicle: VehicleDefinition,
   cargo: CargoItemDefinition,
   result: PackingResult,
-  lang: Language
+  lang: Language,
+  mix?: { cargo: CargoItemDefinition; count: number }[]
 ) {
   const t = translations[lang];
   const wb = XLSX.utils.book_new();
@@ -19,9 +20,13 @@ export function exportToExcel(
     [lang === 'fa' ? 'نام بارگیر' : 'Vehicle Name', vehicle.name],
     [lang === 'fa' ? 'ابعاد داخلی (متر)' : 'Internal Dimensions (m)', `${vehicle.internalLength / 1000} × ${vehicle.internalWidth / 1000} × ${vehicle.internalHeight / 1000}`],
     [lang === 'fa' ? 'حداکثر تناژ مجاز (تن)' : 'Max Payload (tons)', (vehicle.maxPayloadKg / 1000).toFixed(2)],
-    [lang === 'fa' ? 'نام بسته' : 'Cargo Package', cargo.name],
-    [lang === 'fa' ? 'ابعاد بسته (میلی‌متر)' : 'Package Dimensions (mm)', `${cargo.length} × ${cargo.width} × ${cargo.height}`],
-    [lang === 'fa' ? 'وزن هر واحد (کیلوگرم)' : 'Unit Weight (kg)', cargo.weightKg],
+    ...(mix
+      ? mix.map((m) => [m.cargo.name, `${m.count} × ${m.cargo.length} × ${m.cargo.width} × ${m.cargo.height} mm, ${m.cargo.weightKg} kg`])
+      : [
+          [lang === 'fa' ? 'نام بسته' : 'Cargo Package', cargo.name],
+          [lang === 'fa' ? 'ابعاد بسته (میلی‌متر)' : 'Package Dimensions (mm)', `${cargo.length} × ${cargo.width} × ${cargo.height}`],
+          [lang === 'fa' ? 'وزن هر واحد (کیلوگرم)' : 'Unit Weight (kg)', cargo.weightKg],
+        ]),
     [],
     [lang === 'fa' ? 'خلاصه نتایج محاسبات' : 'Loading Results Summary', ''],
     [lang === 'fa' ? 'تعداد کل بسته‌های جاگرفته' : 'Total Boxes Loaded', result.totalBoxesCount],
@@ -37,6 +42,13 @@ export function exportToExcel(
     [lang === 'fa' ? 'بار بوژی عقب' : 'Rear Bogie Load', `${(result.balance.rearBogieLoadKg / 1000).toFixed(2)} ${t.tons} (${result.balance.rearBogiePercent}%)`],
     [lang === 'fa' ? 'انحراف طولی مرکز ثقل (mm)' : 'Longitudinal CG Offset (mm)', result.balance.cgLongitudinalOffsetMm],
     [lang === 'fa' ? 'انحراف عرضی مرکز ثقل (mm)' : 'Lateral CG Offset (mm)', result.balance.cgLateralOffsetMm],
+    ...(result.gaps ? [
+      [],
+      [t.gapsTitle + ' (mm)', ''],
+      ...([[t.front, result.gaps.front, result.gaps.loadWidth, result.gaps.loadHeight], [t.rear, result.gaps.rear, result.gaps.loadWidth, result.gaps.loadHeight],
+        [t.left, result.gaps.left, result.gaps.loadLength, result.gaps.loadHeight], [t.right, result.gaps.right, result.gaps.loadLength, result.gaps.loadHeight],
+        [t.top, result.gaps.top, result.gaps.loadLength, result.gaps.loadWidth]] as const).map(([side, gap, a, b]) => [side, gap, `${a} × ${b}`]),
+    ] : []),
   ];
 
   const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);

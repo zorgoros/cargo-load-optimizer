@@ -1,6 +1,7 @@
 import {
   AlignmentStrategy,
   CargoItemDefinition,
+  LoadGaps,
   PackingResult,
   PlacedBox,
   RotationAllowance,
@@ -104,6 +105,46 @@ export function packVehicle(
   );
 }
 
+// Where the block of boxes (packed from 0,0) goes: along the length by the strategy, across by the lateral one.
+function alignmentShift(
+  boxes: PlacedBox[],
+  alignment: AlignmentStrategy,
+  clearance: { front: number; rear: number; left: number; right: number; top: number },
+  vL: number, vW: number, effL: number, effW: number, maxOccupiedX: number, maxOccupiedZ: number, weight: number
+): { shiftX: number; shiftZ: number } {
+  const remainingLateralSpace = effW - maxOccupiedZ;
+  const shiftZ = alignment.lateral === 'center' ? clearance.left + Math.max(0, Math.floor(remainingLateralSpace / 2))
+    : alignment.lateral === 'right' ? vW - clearance.right - maxOccupiedZ
+    : clearance.left;
+  const remainingLongitudinalSpace = effL - maxOccupiedX;
+  let shiftX = clearance.front;
+  if (alignment.longitudinal === 'center') {
+    shiftX = clearance.front + Math.max(0, Math.floor(remainingLongitudinalSpace / 2));
+  } else if (alignment.longitudinal === 'balanced_axles') {
+    let sumWeightX = 0;
+    for (const b of boxes) sumWeightX += b.weightKg * (b.x + b.dimX / 2);
+    const rawCgX = weight > 0 ? sumWeightX / weight : maxOccupiedX / 2;
+    shiftX = Math.floor(Math.max(clearance.front, Math.min(vL - clearance.rear - maxOccupiedX, vL / 2 - rawCgX)));
+  } else if (alignment.longitudinal === 'rear') {
+    shiftX = vL - clearance.rear - maxOccupiedX;
+  }
+  return { shiftX, shiftZ };
+}
+
+export function loadGaps(boxes: PlacedBox[], length: number, width: number, height: number): LoadGaps | null {
+  if (!boxes.length) return null;
+  let minX = Infinity, maxX = 0, minZ = Infinity, maxZ = 0, maxY = 0;
+  for (const b of boxes) {
+    minX = Math.min(minX, b.x); maxX = Math.max(maxX, b.x + b.dimX);
+    minZ = Math.min(minZ, b.z); maxZ = Math.max(maxZ, b.z + b.dimZ);
+    maxY = Math.max(maxY, b.y + b.dimY);
+  }
+  return {
+    front: Math.round(minX), rear: Math.round(length - maxX), left: Math.round(minZ), right: Math.round(width - maxZ),
+    top: Math.round(height - maxY), loadLength: Math.round(maxX - minX), loadWidth: Math.round(maxZ - minZ), loadHeight: Math.round(maxY),
+  };
+}
+
 function simulateGridPacking(
   vehicle: VehicleDefinition,
   cargoItem: CargoItemDefinition,
@@ -154,6 +195,7 @@ function simulateGridPacking(
   const targetQuantity =
     cargoItem.requestedQuantity > 0 ? cargoItem.requestedQuantity : maxGeometryCount;
 
+  const totalMode = cargoItem.weightMode === 'total';
   const rawBoxes: PlacedBox[] = [];
   let currentWeight = 0;
   let stopReason: PackingResult['stopReason'] = 'volume_full';
@@ -184,7 +226,7 @@ function simulateGridPacking(
           break outerLoop;
         }
 
-        if (currentWeight + cargoItem.weightKg > maxPayload) {
+        if (!totalMode && currentWeight + cargoItem.weightKg > maxPayload) {
           stopReason = 'weight_limit_reached';
           break outerLoop;
         }
@@ -213,39 +255,15 @@ function simulateGridPacking(
     }
   }
 
-  // Alignment shift
-  let shiftX = clearance.front;
-  let shiftZ = clearance.left;
-
-  // Lateral Alignment
-  const remainingLateralSpace = effW - maxOccupiedZ;
-  if (alignment.lateral === 'center') {
-    shiftZ = clearance.left + Math.max(0, Math.floor(remainingLateralSpace / 2));
-  } else if (alignment.lateral === 'right') {
-    shiftZ = vW - clearance.right - maxOccupiedZ;
-  } else {
-    shiftZ = clearance.left;
+  // Total-weight mode: the space set the count; the given weight is shared evenly. More than the payload is flagged, not cut.
+  if (totalMode && rawBoxes.length) {
+    const each = Math.max(0, cargoItem.totalWeightKg || 0) / rawBoxes.length;
+    for (const b of rawBoxes) b.weightKg = each;
+    currentWeight = each * rawBoxes.length;
+    if (currentWeight > maxPayload) stopReason = 'over_payload';
   }
 
-  // Longitudinal Alignment
-  const remainingLongitudinalSpace = effL - maxOccupiedX;
-
-  if (alignment.longitudinal === 'center') {
-    shiftX = clearance.front + Math.max(0, Math.floor(remainingLongitudinalSpace / 2));
-  } else if (alignment.longitudinal === 'balanced_axles') {
-    let sumWeightX = 0;
-    for (const b of rawBoxes) {
-      sumWeightX += b.weightKg * (b.x + b.dimX / 2);
-    }
-    const rawCgX = rawBoxes.length > 0 ? sumWeightX / currentWeight : 0;
-    let optimalShift = vL / 2 - rawCgX;
-    optimalShift = Math.max(clearance.front, Math.min(vL - clearance.rear - maxOccupiedX, optimalShift));
-    shiftX = Math.floor(optimalShift);
-  } else if (alignment.longitudinal === 'rear') {
-    shiftX = vL - clearance.rear - maxOccupiedX;
-  } else {
-    shiftX = clearance.front;
-  }
+  const { shiftX, shiftZ } = alignmentShift(rawBoxes, alignment, clearance, vL, vW, effL, effW, maxOccupiedX, maxOccupiedZ, currentWeight);
 
   const placedBoxes: PlacedBox[] = rawBoxes.map((b) => ({
     ...b,
@@ -298,8 +316,109 @@ function simulateGridPacking(
     stopReason,
     balance,
     voidSpaces,
+    gaps: loadGaps(placedBoxes, vL, vW, effectiveMaxH),
     maxLayers: countY,
     effectiveClearance: clearance,
+  };
+}
+
+// Mixed loading (owner, 2026-11-19): the package types share one vehicle, each in its own block along the length, in list
+// order from the front; the alignment then moves the whole load. Each type takes the orientation that fits its count in the
+// shortest length. A block fills slab by slab across the full width and height, so a part-filled slab is only the last one.
+// shortcut: blocks along the length only, no type stacked on another; upgrade when a real load needs layered mixing.
+export function packMixed(
+  vehicle: VehicleDefinition,
+  cargos: CargoItemDefinition[],
+  clearance?: WallClearance,
+  alignment?: AlignmentStrategy
+): PackingResult {
+  const cl = (k: 'frontMm' | 'rearMm' | 'leftMm' | 'rightMm' | 'topMm') => clearance?.enabled ? (clearance.isUniform ? clearance.uniformMm : clearance[k]) : 0;
+  const effectiveClearance = { front: cl('frontMm'), rear: cl('rearMm'), left: cl('leftMm'), right: cl('rightMm'), top: cl('topMm') };
+  const vL = vehicle.internalLength, vW = vehicle.internalWidth;
+  const effectiveMaxH = vehicle.allowOverHeight && vehicle.maxLoadingHeight && vehicle.maxLoadingHeight > 0 ? vehicle.maxLoadingHeight : vehicle.internalHeight;
+  const effL = Math.max(0, vL - effectiveClearance.front - effectiveClearance.rear);
+  const effW = Math.max(0, vW - effectiveClearance.left - effectiveClearance.right);
+  const effH = Math.max(0, effectiveMaxH - effectiveClearance.top);
+  const payload = vehicle.maxPayloadKg;
+
+  const rawBoxes: PlacedBox[] = [];
+  const perCargo: NonNullable<PackingResult['perCargo']> = [];
+  let x0 = 0, weight = 0, maxLayers = 0, short: PackingResult['stopReason'] | null = null;
+
+  // The best orientation of one type in a length budget: the most boxes, then the shortest block.
+  const fit = (c: CargoItemDefinition, budget: number, weightSoFar: number, boxesSoFar: number) => {
+    const total = c.weightMode === 'total';
+    let best: { o: Orientation; n: number; perSlab: number; length: number; layers: number } | null = null;
+    for (const o of getPermittedOrientations(c, c.rotation)) {
+      if (!(o.dimX >= MIN_BOX_MM && o.dimY >= MIN_BOX_MM && o.dimZ >= MIN_BOX_MM) || o.dimY > effH || o.dimZ > effW || o.dimX > budget) continue;
+      if (vehicle.doorWidth && vehicle.doorHeight && !((o.dimZ <= vehicle.doorWidth || o.dimX <= vehicle.doorWidth) && o.dimY <= vehicle.doorHeight)) continue;
+      const layers = Math.min(Math.floor(effH / o.dimY), c.maxStackLayers || Infinity);
+      const perSlab = layers * Math.floor(effW / o.dimZ);
+      const room = Math.floor(budget / o.dimX) * perSlab;
+      const byWeight = total || !(c.weightKg > 0) ? Infinity : Math.floor(Math.max(0, payload - weightSoFar) / c.weightKg);
+      const n = Math.max(0, Math.min(c.requestedQuantity > 0 ? c.requestedQuantity : room, room, byWeight, MAX_BOXES - boxesSoFar));
+      const length = Math.ceil(n / perSlab) * o.dimX;
+      if (!best || n > best.n || (n === best.n && length < best.length)) best = { o, n, perSlab, length, layers };
+    }
+    return best;
+  };
+  // A type with a count takes the length it needs; the types without one share what is left equally (owner, 2026-11-19:
+  // every preset has count 0, so "0 fills the rest" let the first type take the whole vehicle). Shares are worked out as
+  // the load is placed, so a share one type cannot use goes to the next.
+  const fixedLength = cargos.map((c) => (c.requestedQuantity > 0 ? fit(c, effL, 0, 0)?.length ?? 0 : 0));
+
+  cargos.forEach((c, idx) => {
+    const total = c.weightMode === 'total';
+    const later = cargos.slice(idx + 1), reserved = fixedLength.slice(idx + 1).reduce((a, l) => a + l, 0);
+    const sharers = 1 + later.filter((x) => !(x.requestedQuantity > 0)).length;
+    const budget = c.requestedQuantity > 0 ? effL - x0 : Math.max(0, effL - x0 - reserved) / sharers;
+    const best = fit(c, budget, weight, rawBoxes.length);
+    const n = best?.n ?? 0, want = c.requestedQuantity > 0 ? c.requestedQuantity : n;
+    if (n < want) short ??= !best ? 'dimension_exceeded' : !total && c.weightKg > 0 && weight + (n + 1) * c.weightKg > payload ? 'weight_limit_reached' : 'volume_full';
+    const each = total ? (n ? Math.max(0, c.totalWeightKg || 0) / n : 0) : c.weightKg;
+    if (best) {
+      const across = Math.floor(effW / best.o.dimZ);
+      for (let k = 0; k < n; k++) {
+        const slab = Math.floor(k / best.perSlab), inSlab = k % best.perSlab, layer = Math.floor(inSlab / across), iz = inSlab % across;
+        rawBoxes.push({
+          id: `box-${rawBoxes.length + 1}`, cargoDefId: `${c.id}#${idx}`, name: c.name,
+          x: x0 + slab * best.o.dimX, y: layer * best.o.dimY, z: iz * best.o.dimZ,
+          dimX: best.o.dimX, dimY: best.o.dimY, dimZ: best.o.dimZ,
+          weightKg: each, layerIndex: layer + 1, orientationName: best.o.name, color: c.color,
+        });
+      }
+      if (n) maxLayers = Math.max(maxLayers, Math.min(best.layers, Math.ceil(n / across)));
+      x0 += best.length;
+    }
+    weight += each * n;
+    perCargo.push({ name: c.name, color: c.color, requested: c.requestedQuantity, count: n, weightKg: each * n });
+  });
+
+  const maxOccupiedZ = rawBoxes.reduce((m, b) => Math.max(m, b.z + b.dimZ), 0);
+  const { shiftX, shiftZ } = alignmentShift(rawBoxes, alignment || { longitudinal: 'center', lateral: 'center' }, effectiveClearance, vL, vW, effL, effW, x0, maxOccupiedZ, weight);
+  const placedBoxes = rawBoxes.map((b) => ({ ...b, x: b.x + shiftX, z: b.z + shiftZ }));
+
+  const vehicleVolumeM3 = Number(((vL * vW * effectiveMaxH) / 1e9).toFixed(2));
+  const totalVolumeM3 = Number((placedBoxes.reduce((a, b) => a + b.dimX * b.dimY * b.dimZ, 0) / 1e9).toFixed(2));
+  const stopReason: PackingResult['stopReason'] = weight > payload ? 'over_payload' : short ?? (cargos.every((c) => c.requestedQuantity > 0) ? 'quantity_fulfilled' : 'volume_full');
+  return {
+    placedBoxes,
+    totalBoxesCount: placedBoxes.length,
+    totalWeightKg: weight,
+    totalVolumeM3,
+    vehicleVolumeM3,
+    maxPayloadKg: payload,
+    volumeUtilizationPercent: Number(((totalVolumeM3 / vehicleVolumeM3) * 100).toFixed(1)),
+    weightUtilizationPercent: Number(((weight / payload) * 100).toFixed(1)),
+    remainingWeightKg: Math.max(0, payload - weight),
+    remainingVolumeM3: Number(Math.max(0, vehicleVolumeM3 - totalVolumeM3).toFixed(2)),
+    stopReason,
+    balance: calculateBalanceMetrics(placedBoxes, vehicle),
+    voidSpaces: calculateVoidSpaces(placedBoxes, { ...vehicle, internalHeight: effectiveMaxH }),
+    gaps: loadGaps(placedBoxes, vL, vW, effectiveMaxH),
+    maxLayers,
+    effectiveClearance,
+    perCargo,
   };
 }
 
@@ -329,6 +448,7 @@ function createEmptyResult(
     stopReason,
     balance: calculateBalanceMetrics([], vehicle),
     voidSpaces: calculateVoidSpaces([], vehicle),
+    gaps: null,
     maxLayers: 0,
     effectiveClearance: clearance,
   };

@@ -2,6 +2,8 @@ import { ClipboardList, FileSpreadsheet, FileText, Printer, Settings, X } from '
 import React, { useState } from 'react';
 import { AppTheme } from './SettingsModal';
 import { PrintableSchematics } from '../2d/PrintableSchematics';
+import { CaseRow } from '../panels/CasesPanel';
+import { GapRow } from '../panels/AlignmentAndClearancePanel';
 import { Language, translations } from '../../i18n/translations';
 import { getThemeClasses } from '../../styles/themeClasses';
 import { CargoItemDefinition, PackingResult, VehicleDefinition } from '../../types/cargo';
@@ -13,7 +15,11 @@ interface ExportModalProps {
   onClose: () => void;
   vehicle: VehicleDefinition;
   cargo: CargoItemDefinition;
+  mix?: { cargo: CargoItemDefinition; count: number }[]; // a mixed load: each type, its count, one package's weight
   result: PackingResult;
+  compare?: { cargos: CargoItemDefinition[]; results: PackingResult[]; active: number }; // each package alone in this vehicle
+  cases?: { rows: CaseRow[]; active: number }; // whole setups side by side
+  gapRows?: GapRow[]; // every option's gaps, cases then packages
   lang: Language;
   snapshot3D?: string;
   theme?: AppTheme;
@@ -24,7 +30,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onClose,
   vehicle,
   cargo,
+  mix,
   result,
+  compare,
+  cases,
+  gapRows = [],
   lang,
   snapshot3D,
   theme = 'dark',
@@ -49,7 +59,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   const handleDownloadExcel = () => {
-    exportToExcel(vehicle, cargo, result, lang);
+    exportToExcel(vehicle, cargo, result, lang, mix);
   };
 
   const handleDownloadWord = () => {
@@ -58,12 +68,33 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       cargo,
       result,
       lang,
-      includeSnapshot3D ? snapshot3D : undefined
+      includeSnapshot3D ? snapshot3D : undefined,
+      mix
     );
   };
 
   const vehicleName = (t as any)[vehicle.id] || vehicle.name;
   const cargoName = (t as any)[cargo.id] || cargo.name;
+
+  // Comparisons print as one table, a row per option, ahead of the detail of the open one (owner, 2026-11-19).
+  const num = (v: number, digits = 0) => v.toLocaleString(isRtl ? 'fa-IR' : 'en-US', { maximumFractionDigits: digits });
+  const pct = (v: number) => `${num(v, 1)}${isRtl ? '٪' : '%'}`;
+  const ltr = (s: string) => `\u2066${s}\u2069`; // sizes and bogie splits read left to right inside a Persian row
+  const isWagon = vehicle.category === 'wagon';
+  const bogies = (r: PackingResult, wagon: boolean) => (wagon && r.totalBoxesCount ? ltr(`${num(r.balance.frontBogiePercent)}/${num(r.balance.rearBogiePercent)}`) : '—');
+  const figures = (r: PackingResult) => [num(r.totalBoxesCount), num(r.totalWeightKg / 1000, 1), pct(r.volumeUtilizationPercent), pct(r.weightUtilizationPercent)];
+  const sideBySide = (title: string, head: string[], rows: string[][], isActive: (i: number) => boolean) => (
+    <div className="space-y-1.5 text-xs">
+      <h4 className="font-bold text-slate-800">{title}</h4>
+      <table className={`w-full ${isRtl ? 'text-right' : 'text-left'} text-[11px] border border-slate-300`}>
+        <thead><tr className="bg-slate-100 text-slate-700">{head.map((h) => <th key={h} className="p-1.5 border border-slate-300">{h}</th>)}</tr></thead>
+        <tbody>{rows.map((row, i) => (
+          <tr key={i} className={isActive(i) ? 'font-bold' : ''}>{row.map((v, j) => <td key={j} className="p-1.5 border border-slate-300">{v}</td>)}</tr>
+        ))}</tbody>
+      </table>
+      <p className="text-[10px] text-slate-500">{t.reportActiveRow}</p>
+    </div>
+  );
 
   const modalBg =
     theme === 'light'
@@ -264,6 +295,29 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
             </div>
 
+            {cases && sideBySide(
+              t.casesTitle,
+              [t.caseN, t.colVehicle, t.colLoad, t.colCount, t.colWeightT, t.colVolumePct, t.colWeightPct, t.colBogies],
+              cases.rows.map((c, i) => [`${num(i + 1)}. ${c.name}`, c.vehicle, c.load, ...figures(c.result), bogies(c.result, c.isWagon)]),
+              (i) => i === cases.active
+            )}
+            {compare && sideBySide(
+              t.reportCompareTitle,
+              [t.colPackage, t.colSize, `${t.weightPerPackage} (kg)`, t.colCount, t.colWeightT, t.colVolumePct, t.colWeightPct, ...(isWagon ? [t.colBogies] : [])],
+              compare.results.map((r, i) => {
+                const c = compare.cargos[i];
+                const each = c.weightMode === 'total' && r.totalBoxesCount ? r.totalWeightKg / r.totalBoxesCount : c.weightKg;
+                return [`${num(i + 1)}. ${(t as any)[c.id] || c.name}`, ltr(`${c.length}×${c.width}×${c.height}`), num(each, 1), ...figures(r), ...(isWagon ? [bogies(r, true)] : [])];
+              }),
+              (i) => i === compare.active
+            )}
+            {gapRows.length > 1 && sideBySide(
+              `${t.gapsTitle} (mm)`,
+              [t.colOption, t.front, t.rear, t.left, t.right, t.top],
+              gapRows.map((r) => [r.label, ...(r.gaps ? [r.gaps.front, r.gaps.rear, r.gaps.left, r.gaps.right, r.gaps.top].map((g) => num(g)) : ['—', '—', '—', '—', '—'])]),
+              (i) => gapRows[i].active
+            )}
+
             {/* 2. Specs Tables */}
             {includeSpecs && (
               <div className="space-y-4">
@@ -282,7 +336,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         <tr className="border-b border-slate-200">
                           <td className="py-1 text-slate-600">{isRtl ? 'ابعاد مفید داخلی:' : 'Internal Dimensions:'}</td>
                           <td className="py-1 font-mono text-slate-900">
-                            {(vehicle.internalLength / 1000).toFixed(2)} × {(vehicle.internalWidth / 1000).toFixed(2)} × {(vehicle.internalHeight / 1000).toFixed(2)} m
+                            <span dir="ltr">{(vehicle.internalLength / 1000).toFixed(2)} × {(vehicle.internalWidth / 1000).toFixed(2)} × {(vehicle.internalHeight / 1000).toFixed(2)} m</span>
                           </td>
                         </tr>
                         <tr className="border-b border-slate-200">
@@ -308,6 +362,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     <h4 className="font-bold text-amber-800 border-b border-slate-300 pb-1 flex items-center gap-1">
                       <span>{t.cargoSpecs}</span>
                     </h4>
+                    {mix ? (
+                      <table className="w-full mt-2 text-xs">
+                        <tbody>
+                          {mix.map((m, i) => (
+                            <tr key={i} className="border-b border-slate-200">
+                              <td className="py-1 font-bold text-slate-900">{(t as any)[m.cargo.id] || m.cargo.name}</td>
+                              <td className="py-1 font-mono text-slate-900" dir="ltr">{m.count} × {m.cargo.length} × {m.cargo.width} × {m.cargo.height} mm · {m.cargo.weightKg} kg</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    ) : (
                     <table className="w-full mt-2 text-xs">
                       <tbody>
                         <tr className="border-b border-slate-200">
@@ -317,7 +383,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         <tr className="border-b border-slate-200">
                           <td className="py-1 text-slate-600">{isRtl ? 'ابعاد بسته:' : 'Dimensions:'}</td>
                           <td className="py-1 font-mono text-slate-900">
-                            {cargo.length} × {cargo.width} × {cargo.height} mm
+                            <span dir="ltr">{cargo.length} × {cargo.width} × {cargo.height} mm</span>
                           </td>
                         </tr>
                         <tr className="border-b border-slate-200">
@@ -338,6 +404,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                         </tr>
                       </tbody>
                     </table>
+                    )}
                   </div>
                 </div>
 
@@ -404,6 +471,18 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     </p>
                   </div>
                 </div>
+                {result.gaps && (
+                  <div className="pt-2 border-t border-slate-300">
+                    <p className="font-bold text-slate-800 pb-1">{t.gapsTitle}</p>
+                    <div className="grid grid-cols-5 gap-2 text-center text-slate-800">
+                      {([[t.front, result.gaps.front, result.gaps.loadWidth, result.gaps.loadHeight], [t.rear, result.gaps.rear, result.gaps.loadWidth, result.gaps.loadHeight],
+                        [t.left, result.gaps.left, result.gaps.loadLength, result.gaps.loadHeight], [t.right, result.gaps.right, result.gaps.loadLength, result.gaps.loadHeight],
+                        [t.top, result.gaps.top, result.gaps.loadLength, result.gaps.loadWidth]] as const).map(([side, gap, a, b]) => (
+                        <p key={side}><strong>{side}</strong><br />{gap} mm<br /><span dir="ltr">{a} × {b}</span></p>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -473,7 +552,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                           <td className="p-1 text-center font-mono border border-slate-300">{b.y}</td>
                           <td className="p-1 text-center font-mono border border-slate-300">{b.z}</td>
                           <td className="p-1 text-center font-mono text-slate-600 border border-slate-300">
-                            {b.dimX}×{b.dimZ}×{b.dimY}
+                            <span dir="ltr">{b.dimX}×{b.dimZ}×{b.dimY}</span>
                           </td>
                           <td className="p-1 text-center font-mono text-slate-800 border border-slate-300">{b.weightKg} kg</td>
                         </tr>

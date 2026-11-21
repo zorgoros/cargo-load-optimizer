@@ -3,7 +3,10 @@ import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
 import { getThemeClasses } from '../../styles/themeClasses';
-import { AlignmentStrategy, WallClearance } from '../../types/cargo';
+import { AlignmentStrategy, LoadGaps, WallClearance } from '../../types/cargo';
+
+// One row per option under comparison (each case, each package alone), so the gaps sit side by side (owner, 2026-11-21).
+export interface GapRow { label: string; gaps: LoadGaps | null; active: boolean; open?: () => void }
 
 interface AlignmentAndClearancePanelProps {
   clearance: WallClearance;
@@ -11,6 +14,8 @@ interface AlignmentAndClearancePanelProps {
   alignment: AlignmentStrategy;
   onChangeAlignment: (updated: AlignmentStrategy) => void;
   onAutoBalance: () => void;
+  gaps: LoadGaps | null;
+  compareGaps?: GapRow[];
   theme?: AppTheme;
   lang?: Language;
 }
@@ -21,6 +26,8 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
   alignment,
   onChangeAlignment,
   onAutoBalance,
+  gaps,
+  compareGaps = [],
   theme = 'dark',
   lang = 'fa',
 }) => {
@@ -147,6 +154,54 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
             {t.alignLeft}
           </button>
         </div>
+      </div>
+
+      {/* The empty space each alignment leaves on each side, and the load face a filler would sit against */}
+      <div className={`pt-2 border-t ${tc.divider} space-y-1.5`}>
+        <label className={`block text-[11px] font-semibold ${tc.textPrimary}`}>{t.gapsTitle}</label>
+        {compareGaps.length > 1 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[11px] text-center">
+              <thead><tr className={`border-b ${tc.divider}`}>
+                {[t.colOption, t.front, t.rear, t.left, t.right, t.top].map((h, i) => <th key={i} className={`p-1.5 font-semibold ${i ? '' : 'text-start'} ${tc.textSecondary}`}>{h}</th>)}
+              </tr></thead>
+              <tbody>
+                {compareGaps.map((r, i) => (
+                  <tr key={i} onClick={r.open} className={`border-b ${tc.divider} cursor-pointer ${r.active ? 'bg-sky-500/10 font-bold' : 'hover:bg-sky-500/5'}`}>
+                    <td className={`p-1.5 text-start ${tc.textPrimary}`}>{r.label}</td>
+                    {r.gaps
+                      ? [r.gaps.front, r.gaps.rear, r.gaps.left, r.gaps.right, r.gaps.top].map((g, j) => (
+                          <td key={j} className={`p-1.5 font-mono ${g > 0 ? 'text-amber-500' : tc.textPrimary}`}>{g.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}</td>
+                        ))
+                      : <td colSpan={5} className={`p-1.5 ${tc.textSecondary}`}>—</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {gaps ? (
+          <>
+            <div className="grid grid-cols-5 gap-1.5 text-center text-[10px]">
+              {([
+                [t.front, gaps.front, gaps.loadWidth, gaps.loadHeight],
+                [t.rear, gaps.rear, gaps.loadWidth, gaps.loadHeight],
+                [t.left, gaps.left, gaps.loadLength, gaps.loadHeight],
+                [t.right, gaps.right, gaps.loadLength, gaps.loadHeight],
+                [t.top, gaps.top, gaps.loadLength, gaps.loadWidth],
+              ] as const).map(([label, gap, a, b]) => (
+                <div key={label} className={`${tc.innerBox} rounded-lg p-1.5`}>
+                  <span className={`block ${tc.textSecondary}`}>{label}</span>
+                  <span className={`block font-mono font-bold text-xs ${gap > 0 ? 'text-amber-500' : tc.textPrimary}`}>{gap.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}</span>
+                  <span className={`block font-mono ${tc.textSecondary}`} dir="ltr">{a.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}×{b.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}</span>
+                </div>
+              ))}
+            </div>
+            <p className={`text-[10px] leading-relaxed ${tc.textSecondary}`}>{t.gapsHint}</p>
+          </>
+        ) : (
+          <p className={`text-[11px] ${tc.textSecondary}`}>{t.gapsNone}</p>
+        )}
       </div>
 
       {/* Wall Clearance Section */}

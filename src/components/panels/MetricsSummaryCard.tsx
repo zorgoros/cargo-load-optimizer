@@ -37,6 +37,13 @@ export const MetricsSummaryCard: React.FC<MetricsSummaryCardProps> = ({
             ? 'text-amber-700 bg-amber-50 border-amber-300'
             : 'text-amber-400 bg-amber-500/10 border-amber-500/30',
         };
+      case 'over_payload':
+        return {
+          title: t.stopOverPayload,
+          color: theme === 'light'
+            ? 'text-rose-700 bg-rose-50 border-rose-300'
+            : 'text-rose-400 bg-rose-500/10 border-rose-500/30',
+        };
       case 'volume_full':
         return {
           title: t.stopVolumeFull,

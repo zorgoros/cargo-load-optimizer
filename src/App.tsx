@@ -4,15 +4,17 @@ import { TechnicalViews } from './components/2d/TechnicalViews';
 import { SceneViewer } from './components/3d/SceneViewer';
 import { Navbar } from './components/layout/Navbar';
 import { ExportModal } from './components/modals/ExportModal';
-import { AppTheme, GraphicsQuality, SettingsModal } from './components/modals/SettingsModal';
+import { AppTheme, GraphicsQuality, SettingsModal, TEXT_SCALES } from './components/modals/SettingsModal';
 import { AlignmentAndClearancePanel } from './components/panels/AlignmentAndClearancePanel';
 import { BalanceGaugePanel } from './components/panels/BalanceGaugePanel';
 import { CargoConfigPanel } from './components/panels/CargoConfigPanel';
 import { LayerControlPanel } from './components/panels/LayerControlPanel';
 import { MetricsSummaryCard } from './components/panels/MetricsSummaryCard';
+import { CargoMode, MultiCargoPanel } from './components/panels/MultiCargoPanel';
+import { CasesPanel } from './components/panels/CasesPanel';
 import { ScenarioSelectorPanel } from './components/panels/ScenarioSelectorPanel';
 import { VehicleConfigPanel } from './components/panels/VehicleConfigPanel';
-import { packVehicle } from './engine/packer';
+import { packMixed, packVehicle } from './engine/packer';
 import { generateSmartScenarios, PackingScenario } from './engine/scenarios';
 import { Language, translations } from './i18n/translations';
 import { STANDARD_PACKAGES } from './presets/packages';
@@ -21,14 +23,40 @@ import { getThemeClasses } from './styles/themeClasses';
 import {
   AlignmentStrategy,
   CargoItemDefinition,
+  PackingResult,
   VehicleDefinition,
   WallClearance,
 } from './types/cargo';
+
+// One whole setup to compare: a vehicle with its packages, mode, alignment and clearance (owner, 2026-11-19).
+interface SetupCase {
+  name: string;
+  vehicle: VehicleDefinition;
+  cargos: CargoItemDefinition[];
+  activeCargo: number;
+  cargoMode: CargoMode;
+  clearance: WallClearance;
+  alignment: AlignmentStrategy;
+}
+// A case's result: its mixed load, or the package it has open (compare mode packs each package alone).
+const setupResult = (c: SetupCase): PackingResult => {
+  const i = Math.min(c.activeCargo, c.cargos.length - 1);
+  return c.cargoMode === 'mix' && c.cargos.length > 1
+    ? packMixed(c.vehicle, c.cargos, c.clearance, c.alignment)
+    : packVehicle(c.vehicle, c.cargos[i], c.clearance, c.alignment);
+};
 
 // The language and theme a reader chose in mostahub.com's display settings (same origin), if any. English and dark otherwise.
 const sitePrefs = (() => {
   try { return JSON.parse(localStorage.getItem('mostahub-display') || '{}'); } catch { return {}; }
 })();
+
+// A new package, or one whose colour another already has, takes the first free colour: mixed blocks must tell apart in 3D.
+const PALETTE = ['#38bdf8', '#fef08a', '#f472b6', '#a3e635', '#fb923c', '#c084fc', '#2dd4bf', '#f87171'];
+const withFreeColor = (c: CargoItemDefinition, i: number, list: CargoItemDefinition[]): CargoItemDefinition => {
+  const taken = (color: string) => list.some((x, j) => j !== i && x.color === color);
+  return taken(c.color) ? { ...c, color: PALETTE.find((p) => !taken(p)) ?? c.color } : c;
+};
 
 // Setup order: the inputs (vehicle, cargo) first, then placement, then the scenarios built from them.
 const STEPS = ['vehicle', 'cargo', 'alignment', 'scenarios'] as const;
@@ -38,6 +66,14 @@ export const App: React.FC = () => {
   const [lang, setLang] = useState<Language>(sitePrefs.lang === 'fa' ? 'fa' : 'en');
   const [theme, setTheme] = useState<AppTheme>(sitePrefs.theme === 'light' ? 'light' : 'dark');
   const [graphics, setGraphics] = useState<GraphicsQuality>('high');
+  // Text size, kept in this browser (storage can be refused; then the default holds).
+  const [textScale, setTextScale] = useState<number>(() => {
+    try { const v = Number(localStorage.getItem('cargo-optimizer-text')); return (TEXT_SCALES as readonly number[]).includes(v) ? v : 1.2; } catch { return 1.2; }
+  });
+  useEffect(() => {
+    document.documentElement.style.setProperty('--ui-text', String(textScale));
+    try { localStorage.setItem('cargo-optimizer-text', String(textScale)); } catch { /* the default holds */ }
+  }, [textScale]);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState<boolean>(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
 
@@ -51,7 +87,22 @@ export const App: React.FC = () => {
 
   // Vehicle & Cargo State (Default to wagon_high_sided_4axle with accurate 12770 x 2780 x 1960 dimensions)
   const [vehicle, setVehicle] = useState<VehicleDefinition>(STANDARD_WAGONS[1]);
-  const [cargo, setCargo] = useState<CargoItemDefinition>(STANDARD_PACKAGES[0]);
+  // Several package types (owner, 2026-11-19): compared each in its own vehicle, or mixed in one. The panel edits the active one.
+  const [cargos, setCargos] = useState<CargoItemDefinition[]>([STANDARD_PACKAGES[0]]);
+  const [activeCargo, setActiveCargo] = useState<number>(0);
+  const [cargoMode, setCargoMode] = useState<CargoMode>('compare');
+  const cargo = cargos[Math.min(activeCargo, cargos.length - 1)];
+  const setCargo = (c: CargoItemDefinition) => setCargos((list) => list.map((x, i) => (i === activeCargo ? withFreeColor(c, i, list) : x)));
+  const addCargo = () => {
+    const fresh = { ...cargo, id: `custom_${Date.now()}`, name: `${translations[lang].packageN} ${(cargos.length + 1).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}` };
+    setCargos((list) => [...list, withFreeColor(fresh, list.length, [...list, fresh])]);
+    setActiveCargo(cargos.length);
+  };
+  const removeCargo = (i: number) => {
+    setCargos((list) => list.filter((_, j) => j !== i));
+    setActiveCargo((a) => (a > i ? a - 1 : a === i ? Math.max(0, i - 1) : a));
+  };
+  const mixed = cargoMode === 'mix' && cargos.length > 1;
 
   // Wall Clearance State
   const [clearance, setClearance] = useState<WallClearance>({
@@ -125,15 +176,82 @@ export const App: React.FC = () => {
   const [splitPercent, setSplitPercent] = useState<number>(55);
   const isDraggingSplitter = useRef<boolean>(false);
 
-  // Packing Engine
+  // Packing Engine: compare packs each package alone (the 3D shows the active one); mix packs them all in one vehicle.
+  const comparison = useMemo(
+    () => (!mixed && cargos.length > 1 ? cargos.map((c) => packVehicle(vehicle, c, clearance, alignment)) : null),
+    [vehicle, cargos, mixed, clearance, alignment]
+  );
   const packingResult = useMemo(() => {
-    return packVehicle(vehicle, cargo, clearance, alignment);
-  }, [vehicle, cargo, clearance, alignment]);
+    if (mixed) return packMixed(vehicle, cargos, clearance, alignment);
+    return comparison?.[Math.min(activeCargo, cargos.length - 1)] ?? packVehicle(vehicle, cargo, clearance, alignment);
+  }, [vehicle, cargos, cargo, mixed, comparison, activeCargo, clearance, alignment]);
+
+  // Cases: the steps edit the open case (the live state); the others wait in `cases`. Empty means a single setup.
+  const [cases, setCases] = useState<SetupCase[]>([]);
+  const [activeCase, setActiveCase] = useState<number>(0);
+  const live: SetupCase = { name: cases[activeCase]?.name ?? '', vehicle, cargos, activeCargo, cargoMode, clearance, alignment };
+  const loadCase = (c: SetupCase) => {
+    setVehicle(c.vehicle); setCargos(c.cargos); setActiveCargo(c.activeCargo); setCargoMode(c.cargoMode); setClearance(c.clearance); setAlignment(c.alignment);
+  };
+  const vName = (v: VehicleDefinition) => (translations[lang] as any)[v.id] || v.name;
+  const addCase = () => {
+    const list = cases.length ? cases.map((c, i) => (i === activeCase ? live : c)) : [{ ...live, name: vName(vehicle) }];
+    setCases([...list, { ...live, name: `${translations[lang].caseN} ${(list.length + 1).toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US')}` }]);
+    setActiveCase(list.length);
+  };
+  const switchCase = (i: number) => {
+    if (i === activeCase || !cases[i]) return;
+    setCases(cases.map((c, j) => (j === activeCase ? live : c)));
+    loadCase(cases[i]);
+    setActiveCase(i);
+  };
+  const removeCase = (i: number) => {
+    const list = cases.map((c, j) => (j === activeCase ? live : c)).filter((_, j) => j !== i);
+    const next = i < activeCase ? activeCase - 1 : i === activeCase ? Math.max(0, i - 1) : activeCase;
+    if (i === activeCase) loadCase(list[next]);
+    setCases(list.length > 1 ? list : []);
+    setActiveCase(list.length > 1 ? next : 0);
+  };
+  const renameCase = (name: string) => setCases(cases.map((c, j) => (j === activeCase ? { ...c, name } : c)));
+  const caseRows = cases.length > 1
+    ? cases.map((c, i) => {
+        const s = i === activeCase ? live : c, r = i === activeCase ? packingResult : setupResult(s);
+        const one = s.cargos[Math.min(s.activeCargo, s.cargos.length - 1)];
+        return {
+          name: c.name, vehicle: vName(s.vehicle), isWagon: s.vehicle.category === 'wagon', result: r,
+          load: s.cargoMode === 'mix' && s.cargos.length > 1
+            ? translations[lang].mixOf.replace('{n}', s.cargos.length.toLocaleString(lang === 'fa' ? 'fa-IR' : 'en-US'))
+            : (translations[lang] as any)[one.id] || one.name,
+        };
+      })
+    : [];
+
+  // Every option's gaps side by side, for step 3 and the report: the cases, then the open case's packages.
+  const gapRows = [
+    ...caseRows.map((c, i) => ({ label: `${(i + 1).toLocaleString(numLocale)}. ${c.name}`, gaps: c.result.gaps, active: i === activeCase, open: () => switchCase(i) })),
+    ...(comparison ?? []).map((r, i) => ({
+      label: `${(i + 1).toLocaleString(numLocale)}. ${(translations[lang] as any)[cargos[i].id] || cargos[i].name}`,
+      gaps: r.gaps, active: i === Math.min(activeCargo, cargos.length - 1), open: () => setActiveCargo(i),
+    })),
+  ];
+
+  // Reports print one package's weight: in total-weight mode, the share each package carries.
+  const reportCargo = cargo.weightMode === 'total' && packingResult.totalBoxesCount
+    ? { ...cargo, weightKg: Math.round((packingResult.totalWeightKg / packingResult.totalBoxesCount) * 10) / 10 }
+    : cargo;
 
   // Smart Alternative Scenarios
   const scenarios = useMemo(() => {
-    return generateSmartScenarios(vehicle, cargo, clearance);
-  }, [vehicle, cargo, clearance]);
+    return generateSmartScenarios(vehicle, mixed ? cargos : [cargo], clearance, mixed);
+  }, [vehicle, cargos, cargo, mixed, clearance]);
+
+  // Mixed reports list every type: its count and the weight one package of it carries.
+  const reportMix = mixed && packingResult.perCargo
+    ? cargos.map((c, i) => {
+        const p = packingResult.perCargo![i];
+        return { cargo: { ...c, weightKg: p.count ? Math.round((p.weightKg / p.count) * 10) / 10 : c.weightKg }, count: p.count };
+      })
+    : undefined;
 
   const handleSelectScenario = (scenario: PackingScenario) => {
     setActiveScenarioId(scenario.id);
@@ -150,7 +268,11 @@ export const App: React.FC = () => {
 
   const handleReset = () => {
     setVehicle(STANDARD_WAGONS[1]);
-    setCargo(STANDARD_PACKAGES[0]);
+    setCargos([STANDARD_PACKAGES[0]]);
+    setActiveCargo(0);
+    setCargoMode('compare');
+    setCases([]);
+    setActiveCase(0);
     setClearance({
       enabled: false,
       isUniform: true,
@@ -335,6 +457,18 @@ export const App: React.FC = () => {
         {/* Right Section: Compact Configuration Dashboard */}
         <div className="flex flex-col gap-2.5 w-full xl:w-[calc(100%-var(--split))] xl:ps-3 min-w-0 xl:min-w-[340px]"
         >
+          {/* Whole setups side by side: a wagon against a container, an FCL against an LCL mix */}
+          <CasesPanel
+            rows={caseRows}
+            activeIndex={activeCase}
+            onAdd={addCase}
+            onSwitch={switchCase}
+            onRemove={removeCase}
+            onRename={renameCase}
+            theme={theme}
+            lang={lang}
+          />
+
           {/* Key KPI Metrics Card */}
           <MetricsSummaryCard
             result={packingResult}
@@ -424,9 +558,28 @@ export const App: React.FC = () => {
           )}
 
           {(showAllCards || activeRightTab === 'cargo') && (
+            <MultiCargoPanel
+              cargos={cargos}
+              activeIndex={Math.min(activeCargo, cargos.length - 1)}
+              onSelect={setActiveCargo}
+              onAdd={addCargo}
+              onRemove={removeCargo}
+              mode={cargoMode}
+              onChangeMode={setCargoMode}
+              comparison={comparison}
+              mixed={mixed ? packingResult : null}
+              theme={theme}
+              lang={lang}
+            />
+          )}
+
+          {(showAllCards || activeRightTab === 'cargo') && (
             <CargoConfigPanel
               cargo={cargo}
               onChangeCargo={setCargo}
+              result={mixed && packingResult.perCargo
+                ? { totalBoxesCount: packingResult.perCargo[Math.min(activeCargo, cargos.length - 1)].count, totalWeightKg: packingResult.perCargo[Math.min(activeCargo, cargos.length - 1)].weightKg }
+                : packingResult}
               theme={theme}
               lang={lang}
             />
@@ -439,6 +592,8 @@ export const App: React.FC = () => {
               alignment={alignment}
               onChangeAlignment={setAlignment}
               onAutoBalance={handleAutoBalance}
+              gaps={packingResult.gaps}
+              compareGaps={gapRows}
               theme={theme}
               lang={lang}
             />
@@ -484,8 +639,12 @@ export const App: React.FC = () => {
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         vehicle={vehicle}
-        cargo={cargo}
+        cargo={reportCargo}
+        mix={reportMix}
         result={packingResult}
+        compare={comparison ? { cargos, results: comparison, active: Math.min(activeCargo, cargos.length - 1) } : undefined}
+        cases={caseRows.length > 1 ? { rows: caseRows, active: activeCase } : undefined}
+        gapRows={gapRows}
         lang={lang}
         snapshot3D={snapshot3D}
         theme={theme}
@@ -501,6 +660,8 @@ export const App: React.FC = () => {
         onChangeTheme={setTheme}
         graphics={graphics}
         onChangeGraphics={setGraphics}
+        textScale={textScale}
+        onChangeTextScale={setTextScale}
       />
     </div>
   );

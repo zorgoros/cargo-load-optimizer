@@ -6,7 +6,8 @@ export function exportToWord(
   cargo: CargoItemDefinition,
   result: PackingResult,
   lang: Language,
-  snapshot3D?: string
+  snapshot3D?: string,
+  mix?: { cargo: CargoItemDefinition; count: number }[]
 ) {
   const t = translations[lang];
   const isRtl = lang === 'fa';
@@ -99,6 +100,7 @@ export function exportToWord(
           <td>${isRtl ? 'حداکثر تناژ مجاز بارگیری' : 'Max Payload Capacity'}</td>
           <td>${(vehicle.maxPayloadKg / 1000).toFixed(2)} ${t.tons}</td>
         </tr>
+        ${mix ? mix.map((m) => `<tr><td>${m.cargo.name}</td><td>${m.count} × ${m.cargo.length} × ${m.cargo.width} × ${m.cargo.height} mm · ${m.cargo.weightKg} ${t.kg}</td></tr>`).join('') : `
         <tr>
           <td>${isRtl ? 'نام بسته و کالا' : 'Cargo Package'}</td>
           <td>${cargo.name}</td>
@@ -110,7 +112,7 @@ export function exportToWord(
         <tr>
           <td>${isRtl ? 'وزن هر واحد بسته' : 'Unit Weight'}</td>
           <td>${cargo.weightKg} ${t.kg}</td>
-        </tr>
+        </tr>`}
       </table>
 
       <h2>${isRtl ? '۲. خلاصه نتایج چیدمان، حجم و وزن' : '2. Loading & Utilization Summary'}</h2>
@@ -160,6 +162,14 @@ export function exportToWord(
           <td>${result.balance.cgLateralOffsetMm} mm</td>
         </tr>
       </table>
+${result.gaps ? `
+      <h2>${t.gapsTitle}</h2>
+      <table>
+        ${([[t.front, result.gaps.front, result.gaps.loadWidth, result.gaps.loadHeight], [t.rear, result.gaps.rear, result.gaps.loadWidth, result.gaps.loadHeight],
+          [t.left, result.gaps.left, result.gaps.loadLength, result.gaps.loadHeight], [t.right, result.gaps.right, result.gaps.loadLength, result.gaps.loadHeight],
+          [t.top, result.gaps.top, result.gaps.loadLength, result.gaps.loadWidth]] as const).map(([side, gap, a, b]) =>
+          `<tr><td>${side}</td><td>${gap} mm</td><td>${a} × ${b} mm</td></tr>`).join('')}
+      </table>` : ''}
 
       <h2>${t.manifestTableTitle}</h2>
       <table>

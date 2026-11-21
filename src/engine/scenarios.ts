@@ -6,7 +6,7 @@ import {
   VehicleDefinition,
   WallClearance,
 } from '../types/cargo';
-import { packVehicle } from './packer';
+import { packMixed, packVehicle } from './packer';
 
 export interface PackingScenario {
   id: string;
@@ -19,29 +19,34 @@ export interface PackingScenario {
   alignment: AlignmentStrategy;
 }
 
+// One package type, or (mixed) all of them in one vehicle: the same four scenarios either way.
 export function generateSmartScenarios(
   vehicle: VehicleDefinition,
-  cargo: CargoItemDefinition,
-  baseClearance: WallClearance
+  cargos: CargoItemDefinition[],
+  baseClearance: WallClearance,
+  mixed = false
 ): PackingScenario[] {
+  const pack = (cs: CargoItemDefinition[], a: AlignmentStrategy) =>
+    mixed ? packMixed(vehicle, cs, baseClearance, a) : packVehicle(vehicle, cs[0], baseClearance, a);
+
   // Scenario 1: Maximum Volume Utilization (تراکم حداکثری)
   const maxVolAlignment: AlignmentStrategy = { longitudinal: 'center', lateral: 'center' };
-  const resMaxVol = packVehicle(vehicle, cargo, baseClearance, maxVolAlignment);
+  const resMaxVol = pack(cargos, maxVolAlignment);
 
   // Scenario 2: Perfect Axle Balance (توازن دقیق ۵۰:۵۰ روی بوژی‌ها)
   const balancedAlignment: AlignmentStrategy = { longitudinal: 'balanced_axles', lateral: 'center' };
-  const resBalanced = packVehicle(vehicle, cargo, baseClearance, balancedAlignment);
+  const resBalanced = pack(cargos, balancedAlignment);
 
   // Scenario 3: Forklift Ergonomics / Fast Unloading (سهولت بارگیری لیفتراک از سمت درب)
   const forkliftAlignment: AlignmentStrategy = { longitudinal: 'front', lateral: 'center' };
-  const resForklift = packVehicle(vehicle, cargo, baseClearance, forkliftAlignment);
+  const resForklift = pack(cargos, forkliftAlignment);
 
   // Scenario 4: Low Stacking Height / Minimal Crush Pressure (حداکثر ثبات و حداقل فشار روی لایه‌های زیرین)
-  const lowStackCargo: CargoItemDefinition = {
+  const lowStackCargos: CargoItemDefinition[] = cargos.map((cargo) => ({
     ...cargo,
     maxStackLayers: Math.max(1, Math.floor(vehicle.internalHeight / cargo.height) - 1),
-  };
-  const resLowStack = packVehicle(vehicle, lowStackCargo, baseClearance, {
+  }));
+  const resLowStack = pack(lowStackCargos, {
     longitudinal: 'balanced_axles',
     lateral: 'center',
   });
