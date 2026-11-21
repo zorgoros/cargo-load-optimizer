@@ -1,4 +1,4 @@
-import { TrainFront } from 'lucide-react';
+import { Plus, TrainFront } from 'lucide-react';
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
@@ -10,6 +10,7 @@ import { VehicleDefinition } from '../../types/cargo';
 interface VehicleConfigPanelProps {
   vehicle: VehicleDefinition;
   onChangeVehicle: (updated: VehicleDefinition) => void;
+  onCompare?: () => void; // a new case, to set this vehicle against another
   theme?: AppTheme;
   lang?: Language;
 }
@@ -17,6 +18,7 @@ interface VehicleConfigPanelProps {
 export const VehicleConfigPanel: React.FC<VehicleConfigPanelProps> = ({
   vehicle,
   onChangeVehicle,
+  onCompare,
   theme = 'dark',
   lang = 'fa',
 }) => {
@@ -71,8 +73,8 @@ export const VehicleConfigPanel: React.FC<VehicleConfigPanelProps> = ({
 
   return (
     <div className={`${tc.card} rounded-xl p-3.5 shadow-md space-y-3 transition-colors`}>
-      <div className={`flex items-center justify-between border-b ${tc.divider} pb-2.5`}>
-        <h3 className={`font-bold text-xs flex items-center gap-1.5 ${tc.textPrimary}`}>
+      <div className={`flex items-center gap-2 border-b ${tc.divider} pb-2.5`}>
+        <h3 className={`font-bold text-xs flex items-center gap-1.5 me-auto ${tc.textPrimary}`}>
           <TrainFront className="w-4 h-4 shrink-0" />
           <span>{t.vehicleSpecs}</span>
         </h3>
@@ -85,6 +87,12 @@ export const VehicleConfigPanel: React.FC<VehicleConfigPanelProps> = ({
         >
           {vehicle.category === 'wagon' ? t.wagonCategory : t.containerCategory}
         </span>
+        {onCompare && (
+          <button type="button" onClick={onCompare} title={t.startCompareHint} className="text-[11px] font-bold px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1">
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>{t.startCompare}</span>
+          </button>
+        )}
       </div>
 
       {/* Preset Selection Dropdown */}

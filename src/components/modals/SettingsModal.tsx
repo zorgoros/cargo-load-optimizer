@@ -174,6 +174,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
+          {/* Full screen: here rather than a bar above the tool, which cost a row of height (owner, 2026-11-21) */}
+          {document.fullscreenEnabled && (
+            <div className={`pt-2 border-t ${tc.divider}`}>
+              <button
+                type="button"
+                onClick={() => {
+                  (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+                  onClose();
+                }}
+                className={`w-full p-2 rounded-lg border font-bold ${tc.innerBox}`}
+              >
+                {document.fullscreenElement ? t.exitFullScreen : t.fullScreen}
+              </button>
+            </div>
+          )}
+
           {/* Graphics Quality */}
           <div className={`space-y-2 pt-2 border-t ${tc.divider}`}>
             <label className="font-bold text-emerald-500 block">

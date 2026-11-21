@@ -33,14 +33,7 @@ export const CasesPanel: React.FC<CasesPanelProps> = ({ rows, activeIndex, onAdd
   const pct = lang === 'fa' ? '٪' : '%';
   const th = `p-1.5 font-semibold text-start ${tc.textSecondary}`;
 
-  if (rows.length < 2) {
-    return (
-      <button type="button" onClick={onAdd} className={`${tc.card} rounded-xl p-2.5 text-[11px] font-bold flex items-center justify-center gap-1.5 text-sky-500 hover:bg-sky-500/5`}>
-        <Columns3 className="w-4 h-4 shrink-0" />
-        <span>{t.startCompare}</span>
-      </button>
-    );
-  }
+  if (rows.length < 2) return null; // the vehicle step starts a second case
 
   const bestVolume = Math.max(...rows.map((r) => r.result.volumeUtilizationPercent));
   return (

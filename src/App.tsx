@@ -397,7 +397,7 @@ export const App: React.FC = () => {
       {/* Main Container */}
       <main
         style={{ '--split': `${splitPercent}%` } as React.CSSProperties}
-        className="flex-1 p-3 sm:p-5 flex flex-col xl:flex-row gap-3 xl:gap-0 max-w-[2100px] mx-auto w-full relative"
+        className="flex-1 p-3 sm:p-4 flex flex-col xl:flex-row gap-3 xl:gap-0 max-w-[2100px] mx-auto w-full relative"
       >
         {/* Left Section: 3D / 2D Viewport & Visuals */}
         <div className="flex flex-col gap-3 w-full xl:w-[var(--split)] xl:pe-3 min-w-0 xl:min-w-[340px]"
@@ -606,14 +606,9 @@ export const App: React.FC = () => {
           />
 
           {/* Step-by-step setup: numbered steps, a check on each step already opened, and Back / Next under the panel */}
-          <div ref={stepperRef} className={`${tc.card} rounded-xl p-3 space-y-3 select-none transition-colors border-t-2 !border-t-sky-500 scroll-mt-24`}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className={`text-sm ${tc.textPrimary}`}>{t.stepsTitle}</h2>
-                <p className={`text-[11px] ${tc.textSecondary}`}>
-                  {visitedSteps.length === STEPS.length ? `✓ ${t.stepsDone}` : t.stepsHint}
-                </p>
-              </div>
+          <div ref={stepperRef} className={`${tc.card} rounded-xl p-3 space-y-2 select-none transition-colors border-t-2 !border-t-sky-500 scroll-mt-24`}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className={`text-sm min-w-0 ${tc.textPrimary}`}>{t.stepsTitle}</h2>
               <button
                 onClick={() => setShowAllCards(!showAllCards)}
                 className={`shrink-0 px-2 py-1 rounded-lg text-[11px] border transition-colors ${
@@ -681,6 +676,7 @@ export const App: React.FC = () => {
             <VehicleConfigPanel
               vehicle={vehicle}
               onChangeVehicle={setVehicle}
+              onCompare={addCase}
               theme={theme}
               lang={lang}
             />
