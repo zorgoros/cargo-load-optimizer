@@ -23,6 +23,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const t = translations[lang];
   const tc = getThemeClasses(theme);
+  const dir = lang === 'fa' ? 'rtl' : 'ltr';
 
   const headerBg =
     theme === 'light'
@@ -46,9 +47,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       : 'bg-slate-950 border border-slate-800';
 
   return (
-    <header className={`${headerBg} sticky top-0 z-40 px-4 sm:px-6 py-2.5 sm:py-3 flex flex-wrap ${lang === 'fa' ? '' : 'flex-row-reverse'} items-center justify-between gap-2 transition-colors`}>
+    // The header keeps the Persian page's sides in both languages (owner, 2026-11-22): the row is always laid out right to
+    // left, and only the words inside each item follow the language.
+    <header dir="rtl" className={`${headerBg} sticky top-0 z-40 px-4 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 transition-colors`}>
       <div className="flex items-center gap-3 min-w-0 flex-1 basis-56">
-        <a href="../" className={`hidden sm:inline-flex items-center min-h-[44px] px-1 text-sm ${tc.textSecondary} hover:underline`}>
+        <a href="../" dir={dir} className={`hidden sm:inline-flex items-center min-h-[44px] px-1 text-sm ${tc.textSecondary} hover:underline`}>
           {t.backToInsights}
         </a>
         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-md shadow-sky-500/20 text-xl flex-shrink-0">
@@ -56,12 +59,12 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
         <div>
           <h1 className={`font-display text-sm sm:text-xl font-extrabold uppercase flex items-center gap-2 ${lang === 'en' ? 'tracking-wide' : ''} ${tc.textPrimary}`}>
-            <span>{t.appTitle}</span>
+            <span dir={dir}>{t.appTitle}</span>
             <span className="hidden sm:inline whitespace-nowrap font-sans normal-case tracking-normal text-[10px] bg-sky-500/20 text-sky-400 border border-sky-500/30 px-2 py-0.5 rounded-full font-medium">
               {t.versionBadge}
             </span>
           </h1>
-          <p className={`text-xs ${tc.textSecondary} hidden sm:block`}>
+          <p dir={dir} className={`text-xs text-right ${tc.textSecondary} hidden sm:block`}>
             {t.appSubtitle}
           </p>
         </div>
@@ -104,6 +107,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Settings Button */}
         <button
+          dir={dir}
           onClick={onOpenSettings}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors ${subBtnClass}`}
           title={t.settings}
@@ -115,6 +119,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Export Report Button */}
         <button
+          dir={dir}
           onClick={onOpenReport}
           className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 border border-sky-400/30 flex items-center gap-1.5 shadow-md shadow-sky-600/20 transition-all"
         >
