@@ -2,6 +2,7 @@ import { Lightbulb, Scale, TriangleAlert } from 'lucide-react';
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
+import { Term } from '../ui/Term';
 import { getThemeClasses } from '../../styles/themeClasses';
 import { BalanceMetrics, VehicleDefinition } from '../../types/cargo';
 
@@ -75,7 +76,7 @@ export const BalanceGaugePanel: React.FC<BalanceGaugePanelProps> = ({
       <div className={`flex items-center justify-between border-b ${tc.divider} pb-2.5`}>
         <h3 className={`font-bold text-xs flex items-center gap-1.5 ${tc.textPrimary}`}>
           <Scale className="w-4 h-4 shrink-0" />
-          <span>{t.axleBalanceTitle}{optionLabel ? ` — ${optionLabel}` : ''}</span>
+          <span><Term id="axleLoad" lang={lang}>{t.axleBalanceTitle}</Term>{optionLabel ? ` — ${optionLabel}` : ''}</span>
         </h3>
         <div className="flex items-center gap-2">
           <span
@@ -121,7 +122,7 @@ export const BalanceGaugePanel: React.FC<BalanceGaugePanelProps> = ({
       {/* Bogie / Axle Load Distribution Bar */}
       <div className="space-y-1">
         <div className={`flex justify-between text-[11px] ${tc.textPrimary}`}>
-          <span>{t.frontBogie}</span>
+          <span><Term id="bogie" lang={lang}>{t.frontBogie}</Term></span>
           <span>{t.rearBogie}</span>
         </div>
 
@@ -157,7 +158,7 @@ export const BalanceGaugePanel: React.FC<BalanceGaugePanelProps> = ({
       {/* Center of Gravity Coordinates */}
       <div className={`grid grid-cols-2 gap-2 pt-1 border-t ${tc.divider}`}>
         <div className={`${tc.innerBox} p-2 rounded-lg text-xs`}>
-          <span className={`block mb-0.5 text-[10px] ${tc.textSecondary}`}>{t.longitudinalOffset}</span>
+          <span className={`block mb-0.5 text-[10px] ${tc.textSecondary}`}><Term id="cg" lang={lang}>{t.longitudinalOffset}</Term></span>
           <span
             className={`font-mono font-bold text-xs ${
               Math.abs(cgLongitudinalOffsetMm) > 400
@@ -170,7 +171,7 @@ export const BalanceGaugePanel: React.FC<BalanceGaugePanelProps> = ({
         </div>
 
         <div className={`${tc.innerBox} p-2 rounded-lg text-xs`}>
-          <span className={`block mb-0.5 text-[10px] ${tc.textSecondary}`}>{t.lateralOffset}</span>
+          <span className={`block mb-0.5 text-[10px] ${tc.textSecondary}`}><Term id="cg" lang={lang}>{t.lateralOffset}</Term></span>
           <span
             className={`font-mono font-bold text-xs ${
               Math.abs(cgLateralOffsetMm) > 80

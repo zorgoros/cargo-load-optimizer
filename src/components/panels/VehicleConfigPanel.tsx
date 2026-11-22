@@ -2,6 +2,7 @@ import { Plus, TrainFront } from 'lucide-react';
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
+import { Term } from '../ui/Term';
 import { getThemeClasses } from '../../styles/themeClasses';
 import { STANDARD_CONTAINERS } from '../../presets/containers';
 import { STANDARD_WAGONS } from '../../presets/wagons';
@@ -98,7 +99,7 @@ export const VehicleConfigPanel: React.FC<VehicleConfigPanelProps> = ({
       {/* Preset Selection Dropdown */}
       <div>
         <label className={`block text-[11px] font-medium mb-1 ${tc.textSecondary}`}>
-          {t.fleetPreset}
+          {t.fleetPreset} <Term id="iso" lang={lang}>ISO</Term> · <Term id="highCube" lang={lang}>HC</Term>
         </label>
         <select
           value={vehicle.id}
@@ -171,7 +172,7 @@ export const VehicleConfigPanel: React.FC<VehicleConfigPanelProps> = ({
 
         <div>
           <label className={`block text-[10px] mb-0.5 ${tc.textSecondary}`}>
-            {t.maxPayload}
+            <Term id="payload" lang={lang}>{t.maxPayload}</Term>
           </label>
           <input
             type="number"
@@ -196,7 +197,7 @@ export const VehicleConfigPanel: React.FC<VehicleConfigPanelProps> = ({
               }
               className="rounded bg-slate-900 border-slate-700 text-amber-500 focus:ring-0 w-3.5 h-3.5"
             />
-            <span>{t.overHeightCheckbox}</span>
+            <span><Term id="gauge" lang={lang}>{t.overHeightCheckbox}</Term></span>
           </label>
         </div>
 

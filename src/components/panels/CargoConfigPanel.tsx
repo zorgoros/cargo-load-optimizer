@@ -2,6 +2,7 @@ import { Package } from 'lucide-react';
 import React, { useState } from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
+import { Term } from '../ui/Term';
 import { getThemeClasses } from '../../styles/themeClasses';
 import { STANDARD_PACKAGES } from '../../presets/packages';
 import { CargoItemDefinition, PackingResult } from '../../types/cargo';
@@ -104,7 +105,7 @@ export const CargoConfigPanel: React.FC<CargoConfigPanelProps> = ({
       {/* Preset Selection Dropdown: the user's own templates first */}
       <div>
         <label className={`block text-[11px] font-medium mb-1 ${tc.textSecondary}`}>
-          {t.packagePreset}
+          {t.packagePreset} <Term id="pallets" lang={lang}>EUR / ISO</Term> · <Term id="fibc" lang={lang}>FIBC</Term>
         </label>
         <select
           value={cargo.id}

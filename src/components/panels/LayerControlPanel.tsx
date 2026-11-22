@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
+import { Term } from '../ui/Term';
 import { getThemeClasses } from '../../styles/themeClasses';
 
 interface LayerControlPanelProps {
@@ -116,7 +117,7 @@ export const LayerControlPanel: React.FC<LayerControlPanelProps> = ({
             onChange={onToggleVoidSpaces}
             className="rounded bg-slate-900 border-slate-700 text-sky-500 focus:ring-0"
           />
-          <span>{t.showVoid}</span>
+          <span><Term id="dunnage" lang={lang}>{t.showVoid}</Term></span>
         </label>
 
         <label className={`flex items-center gap-1.5 cursor-pointer select-none text-[11px] ${tc.textPrimary}`}>

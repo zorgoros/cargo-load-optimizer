@@ -2,6 +2,7 @@ import { Check, Crosshair, Zap } from 'lucide-react';
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
+import { Term } from '../ui/Term';
 import { getThemeClasses } from '../../styles/themeClasses';
 import { AlignmentStrategy, LoadGaps, LoadOption, WallClearance } from '../../types/cargo';
 
@@ -69,7 +70,7 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
       {/* Longitudinal Alignment (Compact 4 buttons grid) */}
       <div className="space-y-1.5">
         <label className={`text-[11px] font-semibold block ${tc.textPrimary}`}>
-          {t.longitudinalStrategy}
+          <Term id="axleLoad" lang={lang}>{t.longitudinalStrategy}</Term>
         </label>
         <div className="grid grid-cols-2 gap-1.5 text-[11px]">
           <button
@@ -157,7 +158,7 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
 
       {/* The empty space each alignment leaves on each side, and the load face a filler would sit against */}
       <div className={`pt-2 border-t ${tc.divider} space-y-1.5`}>
-        <label className={`block text-[11px] font-semibold ${tc.textPrimary}`}>{t.gapsTitle}</label>
+        <label className={`block text-[11px] font-semibold ${tc.textPrimary}`}><Term id="dunnage" lang={lang}>{t.gapsTitle}</Term></label>
         {options.length > 1 && (
           <div className="overflow-x-auto">
             <table className="w-full text-[11px] text-center">
@@ -218,7 +219,7 @@ export const AlignmentAndClearancePanel: React.FC<AlignmentAndClearancePanelProp
               }
               className="rounded bg-slate-900 border-slate-700 text-sky-500 focus:ring-0"
             />
-            <span className="font-semibold text-[11px]">{t.clearanceEnable}</span>
+            <span className="font-semibold text-[11px]"><Term id="clearance" lang={lang}>{t.clearanceEnable}</Term></span>
           </label>
           <span className={`text-[10px] font-mono ${tc.textSecondary}`}>
             {clearance.enabled ? `${clearance.uniformMm} mm` : t.clearanceOff}

@@ -17,6 +17,7 @@ import { VehicleConfigPanel } from './components/panels/VehicleConfigPanel';
 import { packMixed, packVehicle } from './engine/packer';
 import { generateSmartScenarios, PackingScenario } from './engine/scenarios';
 import { Language, translations } from './i18n/translations';
+import { Glossary } from './components/ui/Term';
 import { STANDARD_PACKAGES } from './presets/packages';
 import { STANDARD_WAGONS } from './presets/wagons';
 import { getThemeClasses } from './styles/themeClasses';
@@ -638,6 +639,7 @@ export const App: React.FC = () => {
                 {showAllCards ? t.showTabs : t.showAllCards}
               </button>
             </div>
+            <Glossary lang={lang} theme={theme} />
 
             <ol className="grid grid-cols-4">
               {STEPS.map((id, i) => {

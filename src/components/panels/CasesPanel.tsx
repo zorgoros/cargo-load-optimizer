@@ -2,6 +2,7 @@ import { Columns3, Plus, X } from 'lucide-react';
 import React from 'react';
 import { AppTheme } from '../modals/SettingsModal';
 import { Language, translations } from '../../i18n/translations';
+import { Term } from '../ui/Term';
 import { getThemeClasses } from '../../styles/themeClasses';
 import { PackingResult } from '../../types/cargo';
 
@@ -86,7 +87,7 @@ export const CasesPanel: React.FC<CasesPanelProps> = ({ rows, activeIndex, onAdd
             ))}
           </tbody>
         </table>
-        <p className={`text-[10px] mt-1 leading-relaxed ${tc.textSecondary}`}>{t.casesHint}</p>
+        <p className={`text-[10px] mt-1 leading-relaxed ${tc.textSecondary}`}>{t.casesHint} <Term id="fclLcl" lang={lang}>FCL / LCL</Term></p>
       </div>
     </div>
   );
