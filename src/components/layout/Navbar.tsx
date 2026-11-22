@@ -47,12 +47,12 @@ export const Navbar: React.FC<NavbarProps> = ({
       : 'bg-slate-950 border border-slate-800';
 
   return (
-    // The header keeps the Persian page's sides in both languages (owner, 2026-11-22): the row is always laid out right to
-    // left, and only the words inside each item follow the language.
-    <header dir="rtl" className={`${headerBg} sticky top-0 z-40 px-4 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 transition-colors`}>
+    // One layout in every language, only the words change (owner, 2026-11-22): the back link at the top left as on any
+    // site, the controls at the right. The row is always left to right; the words inside each item follow the language.
+    <header dir="ltr" className={`${headerBg} sticky top-0 z-40 px-4 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 transition-colors`}>
       <div className="flex items-center gap-3 min-w-0 flex-1 basis-56">
-        <a href="../" dir={dir} className={`hidden sm:inline-flex items-center min-h-[44px] px-1 text-sm ${tc.textSecondary} hover:underline`}>
-          {t.backToInsights}
+        <a href="../" className={`hidden sm:inline-flex items-center min-h-[44px] px-1 text-sm ${tc.textSecondary} hover:underline`}>
+          <span aria-hidden="true">←&nbsp;</span><span dir={dir}>{t.backToInsights}</span>
         </a>
         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-md shadow-sky-500/20 text-xl flex-shrink-0">
           <TrainFront className="w-5 h-5 text-white" />
@@ -64,7 +64,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {t.versionBadge}
             </span>
           </h1>
-          <p dir={dir} className={`text-xs text-right ${tc.textSecondary} hidden sm:block`}>
+          <p dir={dir} className={`text-xs text-left ${tc.textSecondary} hidden sm:block`}>
             {t.appSubtitle}
           </p>
         </div>
