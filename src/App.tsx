@@ -67,6 +67,14 @@ const sitePrefs = (() => {
   try { return JSON.parse(localStorage.getItem('mostahub-display') || '{}'); } catch { return {}; }
 })();
 
+// The fleet portal's resolved theme when the tool runs in its frame (same origin), else null.
+const hostTheme = (): AppTheme | null => {
+  try {
+    const portal = window.parent !== window ? (window.parent as any).frtAppearance : null;
+    return portal ? (portal.resolved() === 'dark' ? 'dark' : 'light') : null;
+  } catch { return null; }
+};
+
 // A new package, or one whose colour another already has, takes the first free colour: mixed blocks must tell apart in 3D.
 const PALETTE = ['#38bdf8', '#fef08a', '#f472b6', '#a3e635', '#fb923c', '#c084fc', '#2dd4bf', '#f87171'];
 const withFreeColor = (c: CargoItemDefinition, i: number, list: CargoItemDefinition[]): CargoItemDefinition => {
@@ -80,7 +88,15 @@ type StepId = (typeof STEPS)[number];
 
 export const App: React.FC = () => {
   const [lang, setLang] = useState<Language>(sitePrefs.lang === 'fa' ? 'fa' : 'en');
-  const [theme, setTheme] = useState<AppTheme>(sitePrefs.theme === 'light' ? 'light' : 'dark');
+  // Inside the fleet portal the tool takes the portal's light or dark and follows it when it changes, so it is not a
+  // dark block in a light page (owner, 2026-11-22: "my eye cannot settle"). On the site, its display setting.
+  const [theme, setTheme] = useState<AppTheme>(() => hostTheme() ?? (sitePrefs.theme === 'light' ? 'light' : 'dark'));
+  useEffect(() => {
+    if (!hostTheme()) return;
+    const follow = () => setTheme(hostTheme() ?? 'dark');
+    window.parent.addEventListener('frt-appearance', follow);
+    return () => window.parent.removeEventListener('frt-appearance', follow);
+  }, []);
   const [graphics, setGraphics] = useState<GraphicsQuality>('high');
   // Text size, kept in this browser (storage can be refused; then the default holds).
   const [textScale, setTextScale] = useState<number>(() => {
@@ -352,9 +368,8 @@ export const App: React.FC = () => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!isDraggingSplitter.current) return;
       const windowWidth = window.innerWidth;
-      const percent = lang === 'fa' 
-        ? ((windowWidth - e.clientX) / windowWidth) * 100 
-        : (e.clientX / windowWidth) * 100;
+      // the viewport sits on the right in both languages
+      const percent = ((windowWidth - e.clientX) / windowWidth) * 100;
       if (percent >= 35 && percent <= 75) {
         setSplitPercent(percent);
       }
@@ -383,7 +398,7 @@ export const App: React.FC = () => {
   const vehicleDisplayName = (t as any)[vehicle.id] || vehicle.name;
 
   return (
-    <div className={`min-h-screen flex flex-col font-sans select-none transition-colors ${themeClass}`}>
+    <div className={`min-h-screen flex flex-col font-sans select-none transition-colors theme-${theme} ${themeClass}`}>
       {/* Top Navbar */}
       <Navbar
         onOpenReport={handleOpenExportModal}
@@ -397,10 +412,10 @@ export const App: React.FC = () => {
       {/* Main Container */}
       <main
         style={{ '--split': `${splitPercent}%` } as React.CSSProperties}
-        className="flex-1 p-3 sm:p-4 flex flex-col xl:flex-row gap-3 xl:gap-0 max-w-[2100px] mx-auto w-full relative"
+        className={`flex-1 p-3 sm:p-4 flex flex-col ${lang === 'fa' ? 'xl:flex-row' : 'xl:flex-row-reverse'} gap-3 xl:gap-0 max-w-[2100px] mx-auto w-full relative`}
       >
         {/* Left Section: 3D / 2D Viewport & Visuals */}
-        <div className="flex flex-col gap-3 w-full xl:w-[var(--split)] xl:pe-3 min-w-0 xl:min-w-[340px]"
+        <div className="flex flex-col gap-3 w-full xl:w-[var(--split)] xl:pl-3 min-w-0 xl:min-w-[340px]"
         >
           {/* Mode Tabs */}
           <div className={`${tc.card} p-1.5 rounded-xl flex items-center justify-between transition-colors`}>
@@ -583,7 +598,7 @@ export const App: React.FC = () => {
         </div>
 
         {/* Right Section: Compact Configuration Dashboard */}
-        <div className="flex flex-col gap-2.5 w-full xl:w-[calc(100%-var(--split))] xl:ps-3 min-w-0 xl:min-w-[340px]"
+        <div className="flex flex-col gap-2.5 w-full xl:w-[calc(100%-var(--split))] xl:pr-3 min-w-0 xl:min-w-[340px]"
         >
           {/* Whole setups side by side: a wagon against a container, an FCL against an LCL mix */}
           <CasesPanel

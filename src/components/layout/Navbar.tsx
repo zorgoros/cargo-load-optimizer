@@ -46,7 +46,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       : 'bg-slate-950 border border-slate-800';
 
   return (
-    <header className={`${headerBg} sticky top-0 z-40 px-4 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 transition-colors`}>
+    <header className={`${headerBg} sticky top-0 z-40 px-4 sm:px-6 py-2.5 sm:py-3 flex flex-wrap ${lang === 'fa' ? '' : 'flex-row-reverse'} items-center justify-between gap-2 transition-colors`}>
       <div className="flex items-center gap-3 min-w-0 flex-1 basis-56">
         <a href="../" className={`hidden sm:inline-flex items-center min-h-[44px] px-1 text-sm ${tc.textSecondary} hover:underline`}>
           {t.backToInsights}

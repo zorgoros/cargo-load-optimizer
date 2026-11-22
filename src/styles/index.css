@@ -39,6 +39,22 @@ body { font-weight: 450; }
 /* ========================================================= */
 /* CRITICAL: Print & PDF Styles (No Black Backgrounds Ever)   */
 /* ========================================================= */
+/* Readable colour on each theme (owner, 2026-11-22: "my eye cannot settle on the content"). Measured against the cards:
+   in light, the 400/500 accents the panels use for labels and figures read 1.7-3.7:1, below the 4.5:1 small text needs;
+   the 700s read 5.0-6.7:1. In dark, blue-500, rose-500 and slate-500 read 3.6-4.6:1; one step lighter reads 6.3-6.7:1.
+   The report sheet is white paper in either theme, so it keeps its own colours. */
+@layer utilities {
+  .theme-light :is(.text-sky-400, .text-sky-500, .text-indigo-500):not(#print-area *) { color: #1d4ed8; }
+  .theme-light :is(.text-emerald-400, .text-emerald-500):not(#print-area *) { color: #047857; }
+  .theme-light :is(.text-amber-400, .text-amber-500, .text-yellow-400):not(#print-area *) { color: #b45309; }
+  .theme-light :is(.text-rose-400, .text-rose-500, .text-red-500):not(#print-area *) { color: #be123c; }
+  .theme-light .text-orange-500:not(#print-area *) { color: #c2410c; }
+  .theme-light .text-slate-400:not(#print-area *) { color: #64748b; }
+  .theme-dark :is(.text-sky-500, .text-indigo-500):not(#print-area *) { color: #60a5fa; }
+  .theme-dark .text-rose-500:not(#print-area *) { color: #fb7185; }
+  .theme-dark .text-slate-500:not(#print-area *) { color: #94a3b8; }
+}
+
 @media print {
   @page {
     size: A4 portrait;
